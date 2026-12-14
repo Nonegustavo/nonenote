@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NoneNote</string>
+    <string name="title_activity_main">NoneNote</string>
+    <string name="package_name">io.github.nonegustavo.nonenote</string>
+    <string name="custom_url_scheme">io.github.nonegustavo.nonenote</string>
+    <string name="shortcut_note">Nova nota</string>
+    <string name="shortcut_note_long">Escrever uma nova nota</string>
+</resources>

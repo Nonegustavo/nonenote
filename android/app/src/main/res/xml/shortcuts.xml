@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: straight to a new note (MainActivity reads the nonenote:// link). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="note"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_note"
+        android:shortcutLongLabel="@string/shortcut_note_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.nonegustavo.nonenote"
+            android:targetClass="io.github.nonegustavo.nonenote.MainActivity"
+            android:data="nonenote://app/nova" />
+    </shortcut>
+</shortcuts>

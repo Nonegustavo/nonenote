@@ -1,0 +1,35 @@
+# NoneNote: guia para quem mexe no código
+
+App de notas pessoal de um usuário só, em português do Brasil, irmão do NoneFit, do NoneCash e do NoneTask (mesmo jeito de montar, mesmo projeto do Supabase, tabela própria). O [README.md](README.md) explica a instalação.
+
+## Comandos
+
+- `npm run typecheck`, `npm run lint` e `npm test`: rodar os três antes de qualquer commit.
+- `npm run build:android`: gera a versão do app Android e copia para `android/`.
+
+## Publicar
+
+- Cada push na `main` publica o site e a versão que o app Android baixa sozinho. Nada vai para a `main`, para o Supabase (SQL, buckets) ou para o celular sem o dono pedir.
+- Mensagens de commit em português: uma frase dizendo o que mudou para quem usa.
+- O repositório é público: nenhum dado pessoal real em teste, exemplo ou commit. Testes usam dados inventados.
+
+## Dados
+
+- **Local-first.** Tudo é gravado no IndexedDB (Dexie, `src/db`) e sincronizado depois. Gravar sempre por `save`, `patch`, `mutate`, `remove` e `restore` de `src/db/repo.ts`, ou pelas funções de `src/features/notes/store.ts`. Apagar é lógico (`deleted: 1`).
+- **Tabelas sincronizadas:** `settings`, `books`, `notes` e `media` (imagens e desenhos de uma nota, por `noteId`). Tabela nova entra em `SYNCED_TABLES` e ganha uma versão nova do Dexie em `src/db/schema.ts`. O esquema só ganha coisas.
+- **Links:** `[[Título]]` no texto, achado pelo título sem maiúsculas nem acentos (`fold`). Renomear reescreve os links das outras notas (`relinkRenamed`). A lógica pura fica em `src/features/notes/logic.ts`, com testes.
+- **Imagens:** o arquivo fica em `blobs` (só local) e vai para o bucket `note-media` em `<user id>/<media id>.<ext>` por uma fila (`fileJobs`) que roda depois de cada sincronização (`src/features/notes/files.ts`). Apagar uma imagem apaga o arquivo um minuto depois, se não for desfeito. Desenhos não têm arquivo: são traços em `media.strokes`.
+- **Grade da página:** cada linha do texto tem a altura de um quadrado da pauta (`--g`, `src/index.css`).
+
+## Servidor (Supabase)
+
+- A tabela é `note_records`, com a função `push_note_records`, e o bucket privado é `note-media`.
+- SQL novo é um arquivo em `supabase/migrations`, que pode rodar de novo sem estragar, com teste em `supabase/records.test.ts` (pglite) e o passo no README. Aplicar é feito à mão, com o OK do dono.
+- Tokens de conectores (OAuth, `client_id`) só leem `note_records` e os arquivos: as regras restritivas barram o resto.
+- **NoneTask:** enviar uma nota grava um item direto em `task_records` pelo `push_task_records` (mesma conta, sessão do próprio app), no formato do NoneTask, com `note: { id, title }` (`src/features/task`). O que o NoneTask faz com esse campo está em `docs/nonetask-link-da-nota.md`.
+
+## Android
+
+- `applicationId` `io.github.nonegustavo.nonenote` e esquema `nonenote://` (`nonenote://app/nota/<id>` abre uma nota, `nonenote://app/nova` cria uma).
+- A câmera vem pelo seletor de arquivos do WebView (`capture`), sem pedir permissão de câmera.
+- **`native-level.json`:** um teste falha quando os fontes nativos mudam sem esse arquivo ser atualizado. Se o código web passou a depender do nativo novo, subir `level`; senão, só `node scripts/native-hash.mjs --write`.

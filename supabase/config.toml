@@ -1,0 +1,3 @@
+# Supabase CLI settings (used by `supabase link` and `db push`). NoneNote shares the Supabase project of
+# NoneFit ("fitness"), with its own table (note_records) and its own private bucket (note-media).
+project_id = "fitness"

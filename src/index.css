@@ -1,0 +1,276 @@
+@import "tailwindcss";
+
+/* Semantic color tokens. Chart chrome and series colors follow the validated
+   reference palette; the brand accent (teal) is only used for UI controls. */
+:root {
+  color-scheme: light;
+  --plane: #f9f9f7;
+  --surface: #fcfcfb;
+  --surface-2: #f0efec;
+  --pill: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #898781;
+  --line: #e1e0d9;
+  --baseline: #c3c2b7;
+  --accent: #b45309;
+  --accent-ink: #b45309;
+  --series-1: #2a78d6;
+  --series-1-track: #cde2fb;
+  --series-2: #eb6834;
+  --good: #006300;
+  --critical: #d03b3b;
+
+  /* One color per section of the app, for its icons, tiles and meters (never for text on its own). */
+  --tone-notes: #b45309;
+  --tone-books: #0f766e;
+  --tone-settings: #57534e;
+
+  /* The colors of the books (their spines in the lists). */
+  --book-amber: #d97706;
+  --book-rose: #e11d48;
+  --book-violet: #7c3aed;
+  --book-blue: #2563eb;
+  --book-teal: #0d9488;
+  --book-green: #16a34a;
+  --book-stone: #78716c;
+
+  /* The dots of the page. */
+  --dot: #d6d4cc;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --plane: #0d0d0d;
+    --surface: #1a1a19;
+    --surface-2: #2c2c2a;
+    --pill: #4a4a46;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --line: #2c2c2a;
+    --baseline: #383835;
+    --accent: #b45309;
+    --accent-ink: #fbbf24;
+    --series-1: #3987e5;
+    --series-1-track: #0d366b;
+    --series-2: #d95926;
+    --good: #0ca30c;
+    --critical: #d03b3b;
+
+    --tone-notes: #fbbf24;
+    --tone-books: #2dd4bf;
+    --tone-settings: #a8a29e;
+
+    --dot: #2f2f2c;
+  }
+}
+
+/* Inside a section, and inside a card or sheet of one, the controls take the section's color:
+   primary buttons, switches, selected tabs, links, focus rings. `--accent` carries white text and
+   `--accent-ink` is text on the surface, so both are darker steps of the tone in light mode. */
+[data-tone='notes'] {
+  --accent: #b45309;
+  --accent-ink: #b45309;
+}
+[data-tone='books'] {
+  --accent: #0f766e;
+  --accent-ink: #0f766e;
+}
+[data-tone='settings'] {
+  --accent: #57534e;
+  --accent-ink: #57534e;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-tone='notes'] {
+    --accent-ink: #fbbf24;
+  }
+  [data-tone='books'] {
+    --accent-ink: #2dd4bf;
+  }
+  [data-tone='settings'] {
+    --accent-ink: #a8a29e;
+  }
+}
+
+@theme inline {
+  --color-plane: var(--plane);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-pill: var(--pill);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-baseline: var(--baseline);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-series-1: var(--series-1);
+  --color-series-1-track: var(--series-1-track);
+  --color-series-2: var(--series-2);
+  --color-good: var(--good);
+  --color-critical: var(--critical);
+
+  --animate-enter: enter 220ms ease-out backwards;
+  --animate-fade: fade 180ms ease-out backwards;
+  --animate-sheet: sheet 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-drop: drop 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-pop: pop 320ms ease-out;
+}
+
+/* Pages ease in, sheets slide up, the toast drops down, a checked habit pops. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+@keyframes pop {
+  40% {
+    transform: scale(1.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* No scrollbars anywhere, the page's own included: everything still scrolls, and an inner area's
+   edges fade where there's more to see (scroll-fade-x and scroll-fade-y below). */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+
+/* The edges of a scroll area fade while there's more past them; the fade shrinks to nothing as the
+   end comes, following the scroll (scroll-driven, no script). An area with nothing to scroll has no
+   timeline, so no fade; a clipped one (overflow hidden, as the Em foco cards) fades at the bottom when
+   what's in it is cut. The mask goes on an element without a background of its own. */
+@property --scroll-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --scroll-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes scroll-fade-start {
+  to {
+    --scroll-fade-start: var(--scroll-fade-size);
+  }
+}
+@keyframes scroll-fade-end {
+  from {
+    --scroll-fade-end: var(--scroll-fade-size);
+  }
+}
+/* In the components layer, so a utility can still change it (the size: [--scroll-fade-size:2rem]). */
+@layer components {
+  @supports (animation-timeline: scroll()) {
+    /* The gradient is written out (not kept in a custom property of its own), so a scroll changes the
+       mask of the area alone and nothing inside it has its style worked out again. The build adds the
+       -webkit- prefix older WebViews need. */
+    .scroll-fade-x,
+    .scroll-fade-y {
+      --scroll-fade-size: 1.5rem;
+      mask-image: linear-gradient(
+        var(--scroll-fade-to),
+        transparent,
+        #000 var(--scroll-fade-start),
+        #000 calc(100% - var(--scroll-fade-end)),
+        transparent
+      );
+      animation: scroll-fade-start linear both, scroll-fade-end linear both;
+      animation-range: 0 var(--scroll-fade-size), calc(100% - var(--scroll-fade-size)) 100%;
+    }
+    .scroll-fade-x {
+      --scroll-fade-to: to right;
+      animation-timeline: scroll(self inline);
+    }
+    .scroll-fade-y {
+      --scroll-fade-to: to bottom;
+      animation-timeline: scroll(self block);
+    }
+  }
+}
+
+html,
+body {
+  background: var(--plane);
+  color: var(--ink);
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A note's page: a sheet of the dot-grid notebook, as in NoneTask. Every line of text is one row of
+   the grid (--g tall), the dots fall on the corners of the squares, and the page's padding is one square. */
+:root {
+  --g: 28px;
+  --paper: #fdfcf8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1a1a19;
+  }
+}
+
+.paper {
+  position: relative;
+  padding: var(--g);
+  border-radius: 6px;
+  background-color: var(--paper);
+  background-image: radial-gradient(circle, var(--dot) 1.2px, transparent 1.4px);
+  background-size: var(--g) var(--g);
+  /* The gradient draws its dot in the middle of each square: half a square back puts it on the corner. */
+  background-position: calc(var(--g) / -2) calc(var(--g) / -2);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 6px 24px -12px rgb(0 0 0 / 0.18);
+  border: 1px solid var(--line);
+  /* The border shouldn't push the grid off the page's own squares. */
+  background-origin: padding-box;
+  background-clip: padding-box;
+}
+
+/* One line of the page: a row of squares, as tall as the text's line, and wrapped text keeps to the rows. */
+.g-line {
+  min-height: var(--g);
+  line-height: var(--g);
+}
+.g-cell {
+  width: var(--g);
+  height: var(--g);
+  flex-shrink: 0;
+}
