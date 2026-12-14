@@ -11,7 +11,8 @@ on conflict (id) do update
       allowed_mime_types = excluded.allowed_mime_types;
 
 -- The app's own session reads, adds, replaces and deletes the files in its folder. A token of another app
--- (a Claude connector, with a client_id) only reads them.
+-- (a Claude connector, with a client_id) could at most read them, and in this project NoneFit's restrictive
+-- rule on storage.objects ("fotos: nada para outros apps") keeps such tokens out of every bucket.
 drop policy if exists "note media: read own" on storage.objects;
 create policy "note media: read own" on storage.objects
   for select to authenticated
