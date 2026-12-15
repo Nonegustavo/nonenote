@@ -1,16 +1,14 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { EditorSelection, EditorState, Facet, RangeSetBuilder, StateField, type Extension, type Text } from '@codemirror/state'
-import { Decoration, EditorView, MatchDecorator, ViewPlugin, WidgetType, keymap, placeholder, type DecorationSet, type ViewUpdate } from '@codemirror/view'
+import { EditorSelection, EditorState, RangeSetBuilder, type Extension } from '@codemirror/state'
+import { Decoration, EditorView, MatchDecorator, ViewPlugin, keymap, placeholder, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { FilePlus2, Link2 } from 'lucide-react'
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
 import type { Media, Note } from '../../db/types'
-import { completeLink, filterNotes, fold, openLinkAt, shownTitle, sortNotes } from './logic'
-import { MEDIA_LINE } from './markdown'
-import { MediaBlock } from './MediaBlock'
+import { livePreview, setEditMode, type EditMode } from './livePreview'
+import { completeLink, filterNotes, fold, openLinkAt, shownTitle, sortNotes, toggleCheck } from './logic'
 import { showKeyboard } from '../../lib/keyboard'
 
 /** What the note's page can ask of the editor: focus it, and reach the editor to change the text. */
@@ -25,9 +23,10 @@ export interface CursorInfo {
 }
 
 /**
- * The note's text while writing: Markdown with its marks in view, the formatting shown as it goes
- * (headings bigger, **bold** bold, the marks themselves faded), on the page's grid. Pictures and drawings
- * placed in the text show under their line. Typing [[ opens the list of notes to link.
+ * The note's text while writing, on the page's grid, in one of two modes. `visual`: as it reads, the
+ * marks of Markdown out of view except on the line with the cursor (livePreview.tsx). `text`: Markdown with
+ * its marks in view, the formatting shown as it goes (headings bigger, **bold** bold, the marks faded).
+ * Pictures and drawings placed in the text show under their line. Typing [[ opens the list of notes to link.
  */
 export function Editor({
   value,
@@ -39,6 +38,8 @@ export function Editor({
   onOpenMedia,
   onCursor,
   autoFocus,
+  mode,
+  checkedToBottom,
 }: {
   value: string
   onChange: (value: string) => void
@@ -49,15 +50,18 @@ export function Editor({
   onOpenMedia: (media: Media) => void
   onCursor?: (info: CursorInfo) => void
   autoFocus?: boolean
+  mode: EditMode
+  /** A ticked item goes to the end of its list. */
+  checkedToBottom: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
   const wrapper = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const [open, setOpen] = useState<{ typed: string; cursor: number; top: number }>()
   // The latest callbacks, for the editor made once.
-  const latest = useRef({ onChange, onBlur, onOpenMedia, onCursor })
+  const latest = useRef({ onChange, onBlur, onOpenMedia, onCursor, notes, checkedToBottom })
   useEffect(() => {
-    latest.current = { onChange, onBlur, onOpenMedia, onCursor }
+    latest.current = { onChange, onBlur, onOpenMedia, onCursor, notes, checkedToBottom }
   })
 
   useEffect(() => {
@@ -98,8 +102,15 @@ export function Editor({
           wikiLinks,
           marked,
           tableLines,
-          mediaOpener.of((media) => latest.current.onOpenMedia(media)),
-          mediaField,
+          livePreview(mode, {
+            notes: () => latest.current.notes,
+            openMedia: (media) => latest.current.onOpenMedia(media),
+            toggle: (target, line) => {
+              const before = target.state.doc.toString()
+              const change = smallestChange(before, toggleCheck(before, line, latest.current.checkedToBottom))
+              if (change) target.dispatch({ changes: change, userEvent: 'input.check' })
+            },
+          }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) latest.current.onChange(update.state.doc.toString())
             if (update.docChanged || update.selectionSet || update.focusChanged) track(update)
@@ -125,6 +136,10 @@ export function Editor({
     // The editor is made once; the text from outside follows below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: setEditMode.of(mode) })
+  }, [mode])
 
   // Another device (or a renamed link) changed the text: the editor shows it.
   useEffect(() => {
@@ -272,55 +287,12 @@ const tableLines = ViewPlugin.define(
   { decorations: (plugin) => plugin.decorations },
 )
 
-// --- Pictures in the text -----------------------------------------------------------------------
-
-/** What a tap on a picture in the editor does. */
-const mediaOpener = Facet.define<(media: Media) => void, (media: Media) => void>({ combine: (values) => values[0] ?? (() => {}) })
-
-class MediaWidget extends WidgetType {
-  private root?: Root
-  constructor(readonly id: string) {
-    super()
-  }
-  eq(other: MediaWidget) {
-    return other.id === this.id
-  }
-  toDOM(view: EditorView) {
-    const element = document.createElement('div')
-    element.className = 'cm-media'
-    element.contentEditable = 'false'
-    this.root = createRoot(element)
-    this.root.render(<MediaBlock id={this.id} onOpen={view.state.facet(mediaOpener)} />)
-    return element
-  }
-  destroy() {
-    const root = this.root
-    // Not while the editor is still drawing.
-    if (root) queueMicrotask(() => root.unmount())
-  }
-  ignoreEvent() {
-    return true
-  }
+/** The one change that turns `before` into `after` (what they share at the start and the end stays). */
+export function smallestChange(before: string, after: string): { from: number; to: number; insert: string } | undefined {
+  if (before === after) return undefined
+  let start = 0
+  while (start < before.length && start < after.length && before[start] === after[start]) start++
+  let end = 0
+  while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++
+  return { from: start, to: before.length - end, insert: after.slice(start, after.length - end) }
 }
-
-const mediaLine = Decoration.line({ class: 'cm-media-line' })
-
-function mediaDeco(doc: Text): DecorationSet {
-  const builder = new RangeSetBuilder<Decoration>()
-  for (let number = 1; number <= doc.lines; number++) {
-    const line = doc.line(number)
-    if (!line.text.includes('](media:')) continue
-    const match = MEDIA_LINE.exec(line.text)
-    if (!match) continue
-    builder.add(line.from, line.from, mediaLine)
-    builder.add(line.to, line.to, Decoration.widget({ widget: new MediaWidget(match[1]), block: true, side: 1 }))
-  }
-  return builder.finish()
-}
-
-/** The pictures under their lines (a block widget, so it comes from the state). */
-const mediaField = StateField.define<DecorationSet>({
-  create: (state) => mediaDeco(state.doc),
-  update: (deco, tr) => (tr.docChanged ? mediaDeco(tr.state.doc) : deco),
-  provide: (field) => EditorView.decorations.from(field),
-})

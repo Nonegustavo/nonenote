@@ -3,6 +3,8 @@ import {
   BookOpen,
   Camera,
   Check,
+  Code,
+  Eye,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -28,7 +30,7 @@ import { useBooks, useNote, useNoteMedia, useNotes, useSettings } from '../../db
 import { patch } from '../../db/repo'
 import { RecordTool } from './RecordTool'
 import { ShareButton } from './share'
-import { db } from '../../db/schema'
+import { db, SETTINGS_ID } from '../../db/schema'
 import type { Media, Note } from '../../db/types'
 import { formatDay, shiftDay } from '../../lib/dates'
 import { isAndroidApp } from '../../lib/platform'
@@ -83,6 +85,7 @@ function NoteView({ note }: { note: Note }) {
   const books = useBooks()
   const settings = useSettings()
   const media = useNoteMedia(note.id)
+  const mode = settings.editorMode ?? 'visual'
 
   const [title, setTitle] = useState(note.title)
   const [body, setBody] = useState(note.body)
@@ -274,6 +277,18 @@ function NoteView({ note }: { note: Note }) {
           </>
         )}
         <div className="flex-1" />
+        {editing && (
+          <IconButton
+            label={mode === 'visual' ? 'Escrever em texto puro (markdown)' : 'Escrever vendo como fica'}
+            // The editor keeps the focus (and the keyboard stays up).
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => void patch(db.settings, SETTINGS_ID, { editorMode: mode === 'visual' ? 'text' : 'visual' })}
+            aria-pressed={mode === 'text'}
+            className={mode === 'text' ? 'text-accent-ink' : undefined}
+          >
+            {mode === 'visual' ? <Code size={20} /> : <Eye size={20} />}
+          </IconButton>
+        )}
         <ShareButton note={{ ...note, title, body }} media={media ?? []} />
         <IconButton label={note.template ? 'Deixar de ser modelo' : 'Usar como modelo'} onClick={() => void toggleTemplate()} aria-pressed={Boolean(note.template)} className={note.template ? 'text-accent-ink' : undefined}>
           <LayoutTemplate size={20} />
@@ -345,6 +360,8 @@ function NoteView({ note }: { note: Note }) {
               onOpenMedia={setViewing}
               onCursor={setCursor}
               autoFocus={startedEmpty}
+              mode={mode}
+              checkedToBottom={settings.checkedToBottom !== false}
             />
           ) : (
             <Body

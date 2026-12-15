@@ -29,7 +29,7 @@ export type Block =
   | { kind: 'text'; parts: Inline[] }
 
 // The order matters: code first (nothing inside it is a mark), then links, then the marks.
-const INLINE =
+export const INLINE =
   /`([^`\n]+)`|\[\[([^[\]\n]+?)\]\]|\[([^[\]\n]+)\]\((https?:\/\/[^\s)]+)\)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|==(.+?)==|(?<![\p{L}\p{N}*])\*(?!\s)(.+?)(?<!\s)\*(?![\p{L}\p{N}*])|(?<![\p{L}\p{N}_])_(?!\s)(.+?)(?<!\s)_(?![\p{L}\p{N}_])|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/gu
 
 /** One line's pieces: plain text, `code`, **bold**, *italic*, ~~struck~~, ==marked==, [[links]], [words](address) and addresses. */

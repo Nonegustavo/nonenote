@@ -15,6 +15,8 @@ export interface Settings extends Synced {
   checkedToBottom?: boolean
   /** The template a day's note starts from, if any. */
   dailyTemplateId?: string
+  /** How a note is written: as it reads (`visual`, the default) or as plain Markdown (`text`). */
+  editorMode?: 'visual' | 'text'
 }
 
 /** The colors a book can take (--book-* in index.css). */
