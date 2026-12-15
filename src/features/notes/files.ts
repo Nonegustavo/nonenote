@@ -27,6 +27,7 @@ export const pathOf = (userId: string, media: Pick<Media, 'id' | 'mime'>): strin
  */
 export async function syncFiles(database: NoneNoteDB, store: FileStore, userId: string, now = Date.now()): Promise<number> {
   let done = 0
+  let failed: unknown
   for (const job of await database.fileJobs.toArray()) {
     const media = await database.media.get(job.id)
     if (job.op === 'upload') {
@@ -36,7 +37,13 @@ export async function syncFiles(database: NoneNoteDB, store: FileStore, userId: 
         continue
       }
       const path = pathOf(userId, media)
-      await store.upload(path, blob, media.mime ?? blob.type)
+      try {
+        await store.upload(path, blob, media.mime ?? blob.type)
+      } catch (error) {
+        // This file waits for the next sync; the others still go.
+        failed ??= error
+        continue
+      }
       // The job is done only if nothing replaced it meanwhile (a delete).
       await database.transaction('rw', database.fileJobs, async () => {
         if ((await database.fileJobs.get(job.id))?.op === 'upload') await database.fileJobs.delete(job.id)
@@ -56,6 +63,7 @@ export async function syncFiles(database: NoneNoteDB, store: FileStore, userId: 
       done++
     }
   }
+  if (failed !== undefined) throw failed
   return done
 }
 
@@ -81,6 +89,15 @@ async function fetchPicture(media: Media): Promise<void> {
     .finally(() => downloads.delete(media.id))
   downloads.set(media.id, job)
   return job
+}
+
+/** A picture's or recording's file: on this device, or downloaded (and kept here). */
+export async function blobOf(media: Media): Promise<Blob | undefined> {
+  const local = (await db.blobs.get(media.id))?.blob
+  if (local) return local
+  if (!media.path) return undefined
+  await fetchPicture(media)
+  return (await db.blobs.get(media.id))?.blob
 }
 
 export type PictureState = { url: string } | { waiting: 'download' | 'elsewhere' | 'failed' }

@@ -19,6 +19,9 @@ App de notas pessoal de um usuário só, em português do Brasil, irmão do None
 - **Tabelas sincronizadas:** `settings`, `books`, `notes` e `media` (imagens e desenhos de uma nota, por `noteId`). Tabela nova entra em `SYNCED_TABLES` e ganha uma versão nova do Dexie em `src/db/schema.ts`. O esquema só ganha coisas.
 - **Links:** `[[Título]]` no texto, achado pelo título sem maiúsculas nem acentos (`fold`). Renomear reescreve os links das outras notas (`relinkRenamed`). A lógica pura fica em `src/features/notes/logic.ts`, com testes.
 - **Imagens:** o arquivo fica em `blobs` (só local) e vai para o bucket `note-media` em `<user id>/<media id>.<ext>` por uma fila (`fileJobs`) que roda depois de cada sincronização (`src/features/notes/files.ts`). Apagar uma imagem apaga o arquivo um minuto depois, se não for desfeito. Desenhos não têm arquivo: são traços em `media.strokes`.
+- **Texto:** markdown, lido por `src/features/notes/markdown.ts` (com testes) para a leitura (`Body.tsx`) e editado no CodeMirror 6 (`Editor.tsx`), que mostra a formatação com os sinais à vista. Os botões da barra são comandos em `commands.ts`. Um anexo no texto é uma linha `![](media:<id>)`.
+- **Gravações:** `media.kind` `audio`, com `duration` e `transcript`, pelo mesmo caminho dos arquivos das imagens. No Android, `RecorderPlugin.kt` é o único dono do microfone e passa o som ao reconhecedor de fala por um pipe (Android 13+).
+- **Modelos, nota do dia, lixeira:** `note.template`, `note.daily` (id fixo `dia-AAAA-MM-DD`, ver `docs/nonetask-nota-do-dia.md`) e `note.trashedAt` (some de vez depois de 30 dias, `purgeTrash`).
 - **Grade da página:** cada linha do texto tem a altura de um quadrado da pauta (`--g`, `src/index.css`).
 
 ## Servidor (Supabase)
@@ -30,6 +33,7 @@ App de notas pessoal de um usuário só, em português do Brasil, irmão do None
 
 ## Android
 
-- `applicationId` `io.github.nonegustavo.nonenote` e esquema `nonenote://` (`nonenote://app/nota/<id>` abre uma nota, `nonenote://app/nova` cria uma).
+- `applicationId` `io.github.nonegustavo.nonenote` e esquema `nonenote://` (`nonenote://app/nota/<id>` abre uma nota, `nonenote://app/nova` cria uma, `nonenote://app/dia/AAAA-MM-DD` abre a nota do dia).
+- Plugins do próprio app em `android/.../nonenote/` (`AppInfo`, `ShareIn`, `Recorder`), registrados na `MainActivity`. O código web checa `Capacitor.isPluginAvailable` antes de usar, para um APK antigo seguir funcionando.
 - A câmera vem pelo seletor de arquivos do WebView (`capture`), sem pedir permissão de câmera.
 - **`native-level.json`:** um teste falha quando os fontes nativos mudam sem esse arquivo ser atualizado. Se o código web passou a depender do nativo novo, subir `level`; senão, só `node scripts/native-hash.mjs --write`.

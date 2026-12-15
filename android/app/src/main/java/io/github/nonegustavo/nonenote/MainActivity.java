@@ -13,6 +13,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // The app's own plugins register before the bridge starts.
         registerPlugin(AppInfoPlugin.class);
+        registerPlugin(ShareInPlugin.class);
+        registerPlugin(RecorderPlugin.class);
         super.onCreate(savedInstanceState);
         // Opened from a shortcut: start on that screen.
         String route = routeOf(getIntent());

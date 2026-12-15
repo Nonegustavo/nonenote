@@ -12,6 +12,7 @@ import {
   parseBody,
   parseInline,
   renameLinks,
+  shareText,
   sortNotes,
   tagCounts,
   toggleCheck,
@@ -127,7 +128,7 @@ describe('the text', () => {
       { kind: 'text', text: 'ver ' },
       { kind: 'link', title: 'Pão' },
       { kind: 'text', text: ' e ' },
-      { kind: 'bold', text: 'já' },
+      { kind: 'bold', parts: [{ kind: 'text', text: 'já' }] },
       { kind: 'text', text: ' em ' },
       { kind: 'url', url: 'https://exemplo.com/a' },
       { kind: 'text', text: '.' },
@@ -147,5 +148,16 @@ describe('the text', () => {
     expect(toggleCheck(body, 1)).toBe('lista\n- [x] pão\n- [x] leite')
     expect(toggleCheck(body, 2)).toBe('lista\n- [ ] pão\n- [ ] leite')
     expect(toggleCheck(body, 0)).toBe(body)
+  })
+})
+
+describe('the text for other apps', () => {
+  it('sends the title and the text, without pictures or link brackets', () => {
+    expect(shareText({ title: 'Compras', body: 'ver [[Pão]]\n![](media:m1)\n- [ ] leite' })).toBe('Compras\n\nver Pão\n- [ ] leite')
+    expect(shareText({ title: '', body: 'só texto' })).toBe('só texto')
+  })
+
+  it('leaves tables, code fences and pictures out of the card’s excerpt', () => {
+    expect(excerpt('| A | B |\n| --- | --- |\n| 1 | 2 |\n![](media:m1)\n```\nx\n```')).toBe('A · B 1 · 2 x')
   })
 })

@@ -9,7 +9,7 @@ const note = (id: string, title: string): Note => ({ id, title, body: '', tags: 
 const render = (body: string, notes: Note[] = []) =>
   renderToStaticMarkup(
     <MemoryRouter>
-      <Body body={body} notes={notes} onToggle={() => {}} onMissingLink={() => {}} onEdit={() => {}} />
+      <Body body={body} notes={notes} onToggle={() => {}} onMissingLink={() => {}} onEdit={() => {}} renderMedia={(id) => <figure data-id={id} />} />
     </MemoryRouter>,
   )
 
@@ -32,5 +32,20 @@ describe('Body', () => {
     expect(html.match(/role="checkbox"/g)).toHaveLength(2)
     expect(html).toContain('aria-checked="true"')
     expect(html).toContain('href="https://example.com"')
+  })
+
+  it('draws tables, quotes, code and the marks', () => {
+    const html = render('| Item | Qtd |\n| --- | --: |\n| pão | 2 |\n> dito\n```\nx = 1\n```\n*a* ~~b~~ ==c==')
+    expect(html).toContain('<table')
+    expect(html).toContain('pão')
+    expect(html).toMatch(/italic[^>]*>dito</)
+    expect(html).toContain('x = 1')
+    expect(html).toMatch(/<em[^>]*>a<\/em>/)
+    expect(html).toMatch(/<s[^>]*>b<\/s>/)
+    expect(html).toMatch(/<mark[^>]*>c<\/mark>/)
+  })
+
+  it('shows a picture placed in the text where it is', () => {
+    expect(render('antes\n![](media:m1)\ndepois')).toMatch(/antes.*data-id="m1".*depois/s)
   })
 })

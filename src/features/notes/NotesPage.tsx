@@ -1,12 +1,14 @@
-import { NotebookPen, Pin, Plus, Search, X } from 'lucide-react'
+import { CalendarDays, LayoutTemplate, NotebookPen, Pin, Plus, Search, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Empty, IconButton, Page, SkeletonCard, cx } from '../../components/ui'
-import { useBooks, useCovers, useNotes } from '../../db/hooks'
+import { Modal } from '../../components/Modal'
+import { Button, Empty, IconButton, Page, SkeletonCard, cx } from '../../components/ui'
+import { useBooks, useCovers, useNotes, useTrash } from '../../db/hooks'
+import { primeKeyboard } from '../../lib/keyboard'
 import type { Book, Media, Note } from '../../db/types'
 import { excerpt, filterNotes, shownTitle, sortNotes, tagCounts } from './logic'
 import { BookSpine, MediaThumb, TagChip } from './parts'
-import { createNote } from './store'
+import { createFromTemplate, createNote } from './store'
 
 /** The notes: a search, the books and tags as filters, and the list, newest first. */
 export default function NotesPage() {
@@ -18,13 +20,21 @@ export default function NotesPage() {
   const [query, setQuery] = useState('')
   const bookId = params.get('livro') ?? undefined
   const tag = params.get('tag') ?? undefined
+  const onlyTemplates = params.get('modelos') === '1'
   const book = books?.find((b) => b.id === bookId)
+  const trash = useTrash()
+  const [choosing, setChoosing] = useState(false)
 
-  const shown = useMemo(() => sortNotes(filterNotes(notes ?? [], { query, bookId, tag })), [notes, query, bookId, tag])
+  const templates = useMemo(() => sortNotes((notes ?? []).filter((n) => n.template)), [notes])
+  // Templates show only under their own filter, not among the notes.
+  const shown = useMemo(
+    () => sortNotes(filterNotes((notes ?? []).filter((n) => Boolean(n.template) === onlyTemplates), { query, bookId, tag })),
+    [notes, query, bookId, tag, onlyTemplates],
+  )
   const tags = useMemo(() => tagCounts(notes ?? []).slice(0, 12), [notes])
   const bookOf = useMemo(() => new Map((books ?? []).map((b) => [b.id, b])), [books])
 
-  const setFilter = (key: 'livro' | 'tag', value: string | undefined) => {
+  const setFilter = (key: 'livro' | 'tag' | 'modelos', value: string | undefined) => {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
     else next.delete(key)
@@ -32,14 +42,36 @@ export default function NotesPage() {
   }
 
   const add = async () => {
-    const note = await createNote({ bookId: bookId === 'none' ? undefined : bookId, tags: tag ? [tag] : [] })
+    // In the tap itself, so the phone's keyboard opens with the new note.
+    primeKeyboard()
+    const note = await createNote({ bookId: bookId === 'none' ? undefined : bookId, tags: tag ? [tag] : [], ...(onlyTemplates ? { template: true } : {}) })
     navigate(`/nota/${note.id}`)
   }
 
-  const subtitle = bookId === 'none' ? 'Sem livro' : book ? book.name : tag ? `#${tag}` : undefined
+  const fromTemplate = async (templateId: string) => {
+    primeKeyboard()
+    setChoosing(false)
+    const note = await createFromTemplate(templateId)
+    navigate(`/nota/${note.id}`, { state: { fresh: true } })
+  }
+
+  const subtitle = onlyTemplates ? 'Modelos' : bookId === 'none' ? 'Sem livro' : book ? book.name : tag ? `#${tag}` : undefined
+
+  const actions = (
+    <>
+      {templates.length > 0 && (
+        <IconButton label="Nova nota de um modelo" onClick={() => setChoosing(true)}>
+          <LayoutTemplate size={20} />
+        </IconButton>
+      )}
+      <IconButton label="Nota de hoje" onClick={() => navigate('/dia/hoje')}>
+        <CalendarDays size={20} />
+      </IconButton>
+    </>
+  )
 
   return (
-    <Page title="Notas" subtitle={subtitle} icon={NotebookPen} tone="notes" wide>
+    <Page title="Notas" subtitle={subtitle} icon={NotebookPen} tone="notes" wide actions={actions}>
       <label className="flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 focus-within:border-accent-ink">
         <Search size={18} className="shrink-0 text-muted" />
         <input
@@ -67,6 +99,12 @@ export default function NotesPage() {
             Sem livro
           </Filter>
         )}
+        {templates.length > 0 && (
+          <Filter active={onlyTemplates} onClick={() => setFilter('modelos', onlyTemplates ? undefined : '1')}>
+            <LayoutTemplate size={14} className="text-muted" />
+            Modelos
+          </Filter>
+        )}
         {tags.map(({ tag: t }) => (
           <Filter key={t} active={tag === t} onClick={() => setFilter('tag', tag === t ? undefined : t)}>
             <span className="text-muted">#</span>
@@ -78,13 +116,51 @@ export default function NotesPage() {
       {!notes ? (
         <SkeletonCard lines={4} />
       ) : shown.length === 0 ? (
-        <Empty>{notes.length === 0 ? 'Nenhuma nota ainda. Toque em + para escrever a primeira.' : 'Nenhuma nota com esse filtro.'}</Empty>
+        <Empty>
+          {onlyTemplates
+            ? 'Nenhum modelo com esse filtro.'
+            : notes.length === 0
+              ? 'Nenhuma nota ainda. Toque em + para escrever a primeira.'
+              : 'Nenhuma nota com esse filtro.'}
+        </Empty>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((note) => (
             <NoteCard key={note.id} note={note} book={note.bookId ? bookOf.get(note.bookId) : undefined} cover={covers?.get(note.id)} />
           ))}
         </ul>
+      )}
+
+      {(trash?.length ?? 0) > 0 && (
+        <Link to="/lixeira" className="flex items-center justify-center gap-1.5 py-2 text-sm text-muted hover:text-ink-2">
+          <Trash2 size={14} /> Lixeira ({trash?.length})
+        </Link>
+      )}
+
+      {choosing && (
+        <Modal open title="Nova nota de um modelo" onClose={() => setChoosing(false)}>
+          <ul className="-mx-2">
+            {templates.map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => void fromTemplate(t.id)}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-left hover:bg-surface-2"
+                >
+                  <LayoutTemplate size={18} className="shrink-0 text-muted" />
+                  <span className="flex-1 truncate">{shownTitle(t)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Button className="mt-3 w-full" onClick={() => {
+              setChoosing(false)
+              setFilter('modelos', '1')
+            }}
+          >
+            Ver os modelos
+          </Button>
+        </Modal>
       )}
 
       <button

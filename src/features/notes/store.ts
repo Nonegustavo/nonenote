@@ -4,13 +4,109 @@ import { mutate, patch, save } from '../../db/repo'
 import { db, type NoneNoteDB } from '../../db/schema'
 import type { Book, BookColor, Media, Note, Stroke } from '../../db/types'
 import { newId } from '../../lib/ids'
+import { dailyId, dailyTitle, fillTemplate } from './daily'
+import { blobOf } from './files'
 import type { Picture } from './image'
 import { fold, renameLinks } from './logic'
+import { MEDIA_LINE, mediaRef } from './markdown'
 
 /** A new, empty note (in a book, with tags, or a title, when it starts from a filter or a link). */
-export async function createNote(start: Partial<Pick<Note, 'title' | 'bookId' | 'tags' | 'body'>> = {}): Promise<Note> {
+export async function createNote(start: Partial<Pick<Note, 'id' | 'title' | 'bookId' | 'tags' | 'body' | 'daily' | 'template'>> = {}): Promise<Note> {
   const now = Date.now()
-  return save(db.notes, { title: start.title ?? '', body: start.body ?? '', tags: start.tags ?? [], bookId: start.bookId, createdAt: now })
+  return save(db.notes, {
+    id: start.id,
+    title: start.title ?? '',
+    body: start.body ?? '',
+    tags: start.tags ?? [],
+    bookId: start.bookId,
+    createdAt: now,
+    ...(start.daily ? { daily: start.daily } : {}),
+    ...(start.template ? { template: true } : {}),
+  })
+}
+
+/**
+ * A new note made from a template: its title and text (with {{data}}, {{hora}}… filled in), book, tags,
+ * drawings, and pictures (when this device has their files). `into` fills a note that exists (a day's note).
+ */
+export async function createFromTemplate(templateId: string, into?: Partial<Pick<Note, 'id' | 'title' | 'daily'>>): Promise<Note> {
+  const template = await db.notes.get(templateId)
+  if (!template || template.deleted) return createNote(into)
+  const now = new Date()
+  const title = into?.title ?? fillTemplate(template.title, now)
+  const note = await createNote({
+    ...into,
+    title,
+    bookId: template.bookId,
+    tags: [...template.tags],
+    body: fillTemplate(template.body, now, title),
+  })
+  // The template's pictures and drawings, as new ones of the new note; the text points to the copies.
+  const items = (await db.media.where('noteId').equals(templateId).toArray()).filter((m) => !m.deleted).sort((a, b) => a.order - b.order)
+  const copies = new Map<string, string>()
+  for (const item of items) {
+    const copy = await copyMedia(item, note.id)
+    if (copy) copies.set(item.id, copy.id)
+  }
+  const body = note.body
+    .split('\n')
+    .flatMap((line) => {
+      const id = MEDIA_LINE.exec(line)?.[1]
+      if (!id || !items.some((m) => m.id === id)) return [line]
+      const copy = copies.get(id)
+      return copy ? [mediaRef(copy)] : []
+    })
+    .join('\n')
+  if (body !== note.body) await patch(db.notes, note.id, { body })
+  return { ...note, body }
+}
+
+async function copyMedia(item: Media, noteId: string): Promise<Media | undefined> {
+  if (item.kind === 'drawing') {
+    return save(db.media, { noteId, kind: 'drawing', order: item.order, createdAt: Date.now(), width: item.width, height: item.height, strokes: item.strokes, background: item.background })
+  }
+  const blob = await blobOf(item).catch(() => undefined)
+  if (!blob) return undefined
+  return addFile(noteId, { blob, width: item.width, height: item.height, mime: item.mime ?? blob.type }, item.kind, { duration: item.duration, transcript: item.transcript })
+}
+
+/**
+ * The note of a day (`dia-AAAA-MM-DD`): the one there, brought back if it was deleted or thrown away,
+ * or a new one, from the day's template when one was chosen in Ajustes.
+ */
+export async function openDaily(day: string): Promise<Note> {
+  const id = dailyId(day)
+  const existing = await db.notes.get(id)
+  if (existing && !existing.deleted) {
+    if (existing.trashedAt) await patch(db.notes, id, { trashedAt: undefined })
+    return existing
+  }
+  const settings = await db.settings.get('settings')
+  const into = { id, title: dailyTitle(day), daily: day }
+  if (settings?.dailyTemplateId) return createFromTemplate(settings.dailyTemplateId, into)
+  return createNote(into)
+}
+
+// --- Trash ----------------------------------------------------------------------------------------
+
+/** Notes stay this long in the trash before they are deleted for good. */
+export const TRASH_DAYS = 30
+
+/** Puts a note in the trash: out of the lists, still whole (and still synced) until it's deleted for good. */
+export async function moveToTrash(id: string): Promise<void> {
+  await patch(db.notes, id, { trashedAt: Date.now(), pinned: false })
+}
+
+/** Takes a note out of the trash. */
+export async function restoreFromTrash(id: string): Promise<void> {
+  await patch(db.notes, id, { trashedAt: undefined })
+}
+
+/** Deletes for good the notes that have been in the trash for more than 30 days. Returns how many. */
+export async function purgeTrash(now = Date.now()): Promise<number> {
+  const old = await db.notes.filter((note) => !note.deleted && Boolean(note.trashedAt) && now - (note.trashedAt ?? now) > TRASH_DAYS * 86_400_000).toArray()
+  for (const note of old) await deleteNote(note.id)
+  return old.length
 }
 
 /**
@@ -97,36 +193,40 @@ async function nextMediaOrder(noteId: string): Promise<number> {
 }
 
 /** Attaches a picture to a note: kept here at once, and sent to Storage on the next sync. */
-export async function addPicture(noteId: string, picture: Picture): Promise<Media> {
+export const addPicture = (noteId: string, picture: Picture): Promise<Media> => addFile(noteId, picture, 'image')
+
+/** Attaches a file (a picture or a recording) to a note: kept here at once, and sent to Storage on the next sync. */
+export async function addFile(noteId: string, file: Picture, kind: 'image' | 'audio', extra: Pick<Media, 'duration' | 'transcript'> = {}): Promise<Media> {
   const id = newId()
   const now = Date.now()
   const order = await nextMediaOrder(noteId)
   await db.transaction('rw', db.blobs, db.fileJobs, async () => {
-    await db.blobs.put({ id, blob: picture.blob })
+    await db.blobs.put({ id, blob: file.blob })
     await db.fileJobs.put({ id, op: 'upload', path: '', at: now })
   })
   const media = await save(db.media, {
     id,
     noteId,
-    kind: 'image',
+    kind,
     order,
     createdAt: now,
-    width: picture.width,
-    height: picture.height,
-    mime: picture.mime,
-    size: picture.blob.size,
+    width: file.width,
+    height: file.height,
+    mime: file.mime,
+    size: file.blob.size,
+    ...(extra.duration !== undefined ? { duration: extra.duration } : {}),
+    ...(extra.transcript ? { transcript: extra.transcript } : {}),
   })
   await patch(db.notes, noteId, {})
   return media
 }
 
 /** Saves a drawing: a new one on the note, or the strokes of one that was there. */
-export async function saveDrawing(noteId: string, strokes: Stroke[], background: Media['background'], id?: string): Promise<void> {
+export async function saveDrawing(noteId: string, strokes: Stroke[], background: Media['background'], id?: string): Promise<Media | undefined> {
   if (id) {
-    await mutate(db.media, id, (row) => ({ ...row, strokes, background }))
-    return
+    return mutate(db.media, id, (row) => ({ ...row, strokes, background }))
   }
-  await save(db.media, {
+  const media = await save(db.media, {
     noteId,
     kind: 'drawing',
     order: await nextMediaOrder(noteId),
@@ -137,6 +237,7 @@ export async function saveDrawing(noteId: string, strokes: Stroke[], background:
     background,
   })
   await patch(db.notes, noteId, {})
+  return media
 }
 
 /** Whether a note has nothing in it: no title, text or attachments (such a note is dropped on leaving). */

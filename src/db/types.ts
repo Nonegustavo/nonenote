@@ -11,6 +11,10 @@ export type Theme = 'system' | 'light' | 'dark'
 
 export interface Settings extends Synced {
   theme: Theme
+  /** Ticking an item moves it to the end of its list (true unless turned off). */
+  checkedToBottom?: boolean
+  /** The template a day's note starts from, if any. */
+  dailyTemplateId?: string
 }
 
 /** The colors a book can take (--book-* in index.css). */
@@ -44,6 +48,12 @@ export interface Note extends Synced {
   pinned?: boolean
   createdAt: number
   sentToTask?: SentToTask[]
+  /** A template: kept apart from the other notes, and copied to start new ones. */
+  template?: boolean
+  /** A day's note: the day (AAAA-MM-DD). Its id is always `dia-AAAA-MM-DD` (see daily.ts). */
+  daily?: string
+  /** In the trash since then (ms): hidden from the lists, and deleted for good 30 days later. */
+  trashedAt?: number
 }
 
 /** One line drawn with a finger or pen: the points as [x0, y0, x1, y1, ...] on the drawing's own size. */
@@ -54,12 +64,12 @@ export interface Stroke {
 }
 
 /**
- * Something attached to a note. A picture (from the gallery or the camera) lives as a file in Supabase
- * Storage (`path`) and on the device (local table `blobs`); a drawing is only its strokes, here.
+ * Something attached to a note. A picture (from the gallery or the camera) or a recording lives as a file
+ * in Supabase Storage (`path`) and on the device (local table `blobs`); a drawing is only its strokes, here.
  */
 export interface Media extends Synced {
   noteId: string
-  kind: 'image' | 'drawing'
+  kind: 'image' | 'drawing' | 'audio'
   order: number
   createdAt: number
   width: number
@@ -71,4 +81,8 @@ export interface Media extends Synced {
   strokes?: Stroke[]
   /** A drawing's paper. */
   background?: 'plain' | 'dots'
+  /** A recording's length (ms). */
+  duration?: number
+  /** What was said in a recording, as written down while recording. */
+  transcript?: string
 }

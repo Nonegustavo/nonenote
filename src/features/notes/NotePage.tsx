@@ -3,10 +3,12 @@ import {
   BookOpen,
   Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   ImagePlus,
+  LayoutTemplate,
   Link2,
-  ListChecks,
   Pencil,
   PenLine,
   Pin,
@@ -14,18 +16,21 @@ import {
   SendHorizontal,
   Tag,
   Trash2,
+  Undo2,
   X,
 } from 'lucide-react'
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Modal } from '../../components/Modal'
 import { useToast } from '../../components/Toast'
 import { Button, IconButton, TextInput } from '../../components/ui'
-import { useBooks, useNote, useNoteMedia, useNotes } from '../../db/hooks'
+import { useBooks, useNote, useNoteMedia, useNotes, useSettings } from '../../db/hooks'
 import { patch } from '../../db/repo'
+import { RecordTool } from './RecordTool'
+import { ShareButton } from './share'
 import { db } from '../../db/schema'
 import type { Media, Note } from '../../db/types'
-import { formatDay } from '../../lib/dates'
+import { formatDay, shiftDay } from '../../lib/dates'
 import { isAndroidApp } from '../../lib/platform'
 import { useSyncState } from '../../sync/controller'
 import { supabase } from '../../sync/supabase'
@@ -34,12 +39,17 @@ import { NONETASK_URL, taskStatuses } from '../task/send'
 import { Body } from './Body'
 import { BookSheet } from './BooksPage'
 import { DrawingSheet } from './DrawingSheet'
-import { Editor, startCheck, startLink } from './Editor'
+import { insertMedia } from './commands'
+import { Editor, type CursorInfo, type EditorHandle } from './Editor'
+import { FormatBar } from './FormatBar'
 import { shrinkPicture } from './image'
 import { backlinks, linksIn, noteByTitle, normalizeTag, shownTitle, tagCounts, toggleCheck, withTags } from './logic'
-import { BookSpine, MediaThumb, TagChip } from './parts'
-import { addPicture, createNote, deleteMedia, deleteNote, isEmptyNote, relinkRenamed, restoreMedia, restoreNote, saveDrawing } from './store'
+import { mediaIn, mediaRef, withoutMedia } from './markdown'
+import { MediaBlock } from './MediaBlock'
+import { BookSpine, MediaThumb, TagChip, Tool } from './parts'
+import { addPicture, createNote, deleteMedia, deleteNote, isEmptyNote, moveToTrash, relinkRenamed, restoreFromTrash, restoreMedia, saveDrawing } from './store'
 import { Viewer } from './Viewer'
+import type { EditorState, TransactionSpec } from '@codemirror/state'
 
 /** How long the text waits after the last key before it is saved. */
 const SAVE_DELAY_MS = 500
@@ -71,28 +81,37 @@ function NoteView({ note }: { note: Note }) {
   const toast = useToast()
   const notes = useNotes()
   const books = useBooks()
+  const settings = useSettings()
   const media = useNoteMedia(note.id)
 
   const [title, setTitle] = useState(note.title)
   const [body, setBody] = useState(note.body)
-  const [editing, setEditing] = useState(!note.body.trim())
+  // A note with nothing written (or one just made from a template) opens ready to write, with the cursor in the text.
+  const fresh = (useLocation().state as { fresh?: boolean } | null)?.fresh === true
+  const [startedEmpty] = useState(!note.body.trim() || fresh)
+  const [editing, setEditing] = useState(startedEmpty)
+  const [cursor, setCursor] = useState<CursorInfo>({ inTable: false })
   const [sheet, setSheet] = useState<Sheet>()
   const [viewing, setViewing] = useState<Media>()
   const [drawing, setDrawing] = useState<Media | 'new'>()
   const [adding, setAdding] = useState(0)
-  const textarea = useRef<HTMLTextAreaElement>(null)
+  const editor = useRef<EditorHandle>(null)
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const titleAtFocus = useRef(note.title)
   const pendingBody = useRef<string>(undefined)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const bodyNow = useRef(note.body)
 
   // Another device (or a renamed link) changes the note: what isn't being typed follows.
   useEffect(() => {
     if (document.activeElement?.id !== 'note-title') setTitle(note.title)
   }, [note.title])
   useEffect(() => {
-    if (pendingBody.current === undefined && document.activeElement !== textarea.current) setBody(note.body)
+    if (pendingBody.current === undefined && !editor.current?.view()?.hasFocus) {
+      setBody(note.body)
+      bodyNow.current = note.body
+    }
   }, [note.body])
 
   const flushBody = () => {
@@ -103,6 +122,7 @@ function NoteView({ note }: { note: Note }) {
   }
   const changeBody = (value: string) => {
     setBody(value)
+    bodyNow.current = value
     pendingBody.current = value
     clearTimeout(timer.current)
     timer.current = setTimeout(flushBody, SAVE_DELAY_MS)
@@ -142,11 +162,45 @@ function NoteView({ note }: { note: Note }) {
     })
   }, [body, all, note.id])
   const incoming = useMemo(() => backlinks(all, { id: note.id, title }), [all, note.id, title])
+  // Pictures and drawings placed in the text show there; the others, under it.
+  const placed = useMemo(() => new Set(mediaIn(body)), [body])
+  const loose = (media ?? []).filter((item) => !placed.has(item.id))
 
   const openLinked = async (linkTitle: string) => {
     flushBody()
     const created = await createNote({ title: linkTitle, bookId: note.bookId })
     navigate(`/nota/${created.id}`)
+  }
+
+  /** Writing again, with the cursor where it was (or at the end). */
+  const startEditing = () => {
+    setEditing(true)
+    requestAnimationFrame(() => editor.current?.focus())
+  }
+
+  /** Runs a change of the bar of marks (or a placed picture) on the text, opening the editor first when needed. */
+  const run = (make: (state: EditorState) => TransactionSpec | undefined) => {
+    const apply = () => {
+      const view = editor.current?.view()
+      if (!view) return
+      const spec = make(view.state)
+      if (spec) view.dispatch(spec)
+      view.focus()
+    }
+    if (editor.current?.view()) apply()
+    else {
+      setEditing(true)
+      requestAnimationFrame(() => requestAnimationFrame(apply))
+    }
+  }
+
+  /** A new picture, drawing or recording goes into the text at the cursor when writing, or at the end. */
+  const place = (id: string) => {
+    if (editor.current?.view()) run((state) => insertMedia(state, id))
+    else {
+      const current = bodyNow.current.replace(/\s+$/, '')
+      changeBody(`${current}${current ? '\n' : ''}${mediaRef(id)}\n`)
+    }
   }
 
   const addFiles = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -157,7 +211,8 @@ function NoteView({ note }: { note: Note }) {
     let failed = 0
     for (const file of files) {
       try {
-        await addPicture(note.id, await shrinkPicture(file))
+        const added = await addPicture(note.id, await shrinkPicture(file))
+        place(added.id)
       } catch {
         failed++
       } finally {
@@ -167,56 +222,83 @@ function NoteView({ note }: { note: Note }) {
     if (failed > 0) toast({ message: failed === 1 ? 'Uma imagem não pôde ser lida.' : `${failed} imagens não puderam ser lidas.` })
   }
 
-  const insert = (make: typeof startLink) => {
-    const box = textarea.current
-    const run = () => {
-      const target = textarea.current
-      if (!target) return
-      const next = make(target, body)
-      changeBody(next.text)
-      requestAnimationFrame(() => {
-        target.focus()
-        target.setSelectionRange(next.cursor, next.cursor)
-      })
-    }
-    if (box) run()
-    else {
-      setEditing(true)
-      requestAnimationFrame(() => requestAnimationFrame(run))
-    }
-  }
-
-  const removeNote = async () => {
+  const toTrash = async () => {
     flushBody()
-    const { media: removed } = await deleteNote(note.id)
+    await moveToTrash(note.id)
     navigate('/', { replace: true })
-    toast({ message: 'Nota apagada.', action: { label: 'Desfazer', onClick: () => void restoreNote(note.id, removed) } })
+    toast({ message: 'Nota na lixeira.', action: { label: 'Desfazer', onClick: () => void restoreFromTrash(note.id) } })
   }
 
   const removeMedia = async (item: Media) => {
     setViewing(undefined)
+    flushBody()
+    const before = bodyNow.current
+    const after = withoutMedia(before, item.id)
+    if (after !== before) changeBody(after)
     await deleteMedia(item.id)
-    toast({ message: item.kind === 'drawing' ? 'Desenho apagado.' : 'Imagem apagada.', action: { label: 'Desfazer', onClick: () => void restoreMedia(item.id) } })
+    const name = item.kind === 'drawing' ? 'Desenho apagado.' : item.kind === 'audio' ? 'Gravação apagada.' : 'Imagem apagada.'
+    toast({
+      message: name,
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          void restoreMedia(item.id)
+          if (after !== before) changeBody(before)
+        },
+      },
+    })
+  }
+
+  const toggleTemplate = async () => {
+    const template = !note.template
+    await patch(db.notes, note.id, { template })
+    toast({ message: template ? 'Agora é um modelo. Ele aparece em Modelos e no botão de nota nova.' : 'Não é mais um modelo.' })
   }
 
   const created = formatDay(new Date(note.createdAt).toISOString().slice(0, 10), "d 'de' MMMM 'de' yyyy")
 
   return (
-    <div data-tone="notes" className="mx-auto w-full max-w-3xl pb-[calc(env(safe-area-inset-bottom)+5.5rem)]">
+    <div data-tone="notes" className={`mx-auto w-full max-w-3xl ${editing ? 'pb-[calc(env(safe-area-inset-bottom)+8.5rem)]' : 'pb-[calc(env(safe-area-inset-bottom)+5.5rem)]'}`}>
       <header className="sticky top-0 z-20 flex items-center gap-1 bg-plane/90 px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-1 backdrop-blur">
         <IconButton label="Voltar" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}>
           <ArrowLeft size={22} />
         </IconButton>
+        {note.daily && (
+          <>
+            <IconButton label="Dia anterior" onClick={() => navigate(`/dia/${shiftDay(note.daily!, -1)}`, { replace: true })}>
+              <ChevronLeft size={20} />
+            </IconButton>
+            <IconButton label="Dia seguinte" onClick={() => navigate(`/dia/${shiftDay(note.daily!, 1)}`, { replace: true })}>
+              <ChevronRight size={20} />
+            </IconButton>
+          </>
+        )}
         <div className="flex-1" />
+        <ShareButton note={{ ...note, title, body }} media={media ?? []} />
+        <IconButton label={note.template ? 'Deixar de ser modelo' : 'Usar como modelo'} onClick={() => void toggleTemplate()} aria-pressed={Boolean(note.template)} className={note.template ? 'text-accent-ink' : undefined}>
+          <LayoutTemplate size={20} />
+        </IconButton>
         <IconButton label={note.pinned ? 'Desafixar' : 'Fixar no topo'} onClick={() => void patch(db.notes, note.id, { pinned: !note.pinned })} aria-pressed={Boolean(note.pinned)}>
           {note.pinned ? <PinOff size={20} /> : <Pin size={20} />}
         </IconButton>
-        <IconButton label="Apagar nota" onClick={() => void removeNote()}>
-          <Trash2 size={20} />
-        </IconButton>
+        {!note.trashedAt && (
+          <IconButton label="Pôr na lixeira" onClick={() => void toTrash()}>
+            <Trash2 size={20} />
+          </IconButton>
+        )}
       </header>
 
       <div className="px-4">
+        {note.trashedAt && (
+          <div className="mt-2 flex items-center gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm">
+            <Trash2 size={16} className="shrink-0 text-muted" />
+            <span className="flex-1 text-ink-2">Esta nota está na lixeira.</span>
+            <Button onClick={() => void restoreFromTrash(note.id)}>
+              <Undo2 size={16} /> Restaurar
+            </Button>
+          </div>
+        )}
+        {note.template && <p className="mt-2 text-xs text-muted">Modelo. Em uma nota nova, {'{{data}}'} vira a data do dia, {'{{hora}}'} a hora e {'{{dia}}'} o dia da semana.</p>}
         <input
           id="note-title"
           value={title}
@@ -229,8 +311,7 @@ function NoteView({ note }: { note: Note }) {
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault()
-              setEditing(true)
-              requestAnimationFrame(() => textarea.current?.focus())
+              startEditing()
             }
           }}
           placeholder="Título"
@@ -254,30 +335,44 @@ function NoteView({ note }: { note: Note }) {
 
         <div className="paper g-line mt-4 -mx-4 px-4 py-1">
           {editing ? (
-            <Editor value={body} onChange={changeBody} notes={all} selfId={note.id} textarea={textarea} onBlur={flushBody} />
+            <Editor
+              value={body}
+              onChange={changeBody}
+              notes={all}
+              selfId={note.id}
+              handle={editor}
+              onBlur={flushBody}
+              onOpenMedia={setViewing}
+              onCursor={setCursor}
+              autoFocus={startedEmpty}
+            />
           ) : (
             <Body
               body={body}
               notes={all}
-              onToggle={(line) => changeBody(toggleCheck(body, line))}
+              onToggle={(line) => changeBody(toggleCheck(body, line, settings.checkedToBottom !== false))}
               onMissingLink={(linkTitle) => void openLinked(linkTitle)}
-              onEdit={() => {
-                setEditing(true)
-                requestAnimationFrame(() => textarea.current?.focus())
-              }}
+              onEdit={startEditing}
+              renderMedia={(id) => <MediaBlock id={id} onOpen={setViewing} />}
             />
           )}
         </div>
 
-        {((media?.length ?? 0) > 0 || adding > 0) && (
-          <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="Imagens e desenhos">
-            {media?.map((item) => (
-              <li key={item.id}>
-                <button type="button" onClick={() => setViewing(item)} aria-label={item.kind === 'drawing' ? 'Abrir desenho' : 'Abrir imagem'} className="block aspect-square w-full overflow-hidden rounded-xl border border-line">
-                  <MediaThumb media={item} className="size-full" />
-                </button>
-              </li>
-            ))}
+        {(loose.length > 0 || adding > 0) && (
+          <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="Anexos">
+            {loose.map((item) =>
+              item.kind === 'audio' ? (
+                <li key={item.id} className="col-span-3 sm:col-span-4">
+                  <MediaBlock id={item.id} />
+                </li>
+              ) : (
+                <li key={item.id}>
+                  <button type="button" onClick={() => setViewing(item)} aria-label={item.kind === 'drawing' ? 'Abrir desenho' : 'Abrir imagem'} className="block aspect-square w-full overflow-hidden rounded-xl border border-line">
+                    <MediaThumb media={item} className="size-full" />
+                  </button>
+                </li>
+              ),
+            )}
             {Array.from({ length: adding }, (_, index) => (
               <li key={`adding-${index}`} className="aspect-square animate-pulse rounded-xl bg-surface-2" aria-label="Preparando imagem" />
             ))}
@@ -298,32 +393,43 @@ function NoteView({ note }: { note: Note }) {
 
       <nav aria-label="Ferramentas da nota" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         {editing ? (
-          <div className="mx-auto flex max-w-3xl items-center justify-around px-2 py-1.5">
-            <Tool label="Foto" onClick={() => camera.current?.click()}>
-              <Camera size={22} />
-            </Tool>
-            <Tool label="Imagem" onClick={() => gallery.current?.click()}>
-              <ImagePlus size={22} />
-            </Tool>
-            <Tool label="Desenho" onClick={() => setDrawing('new')}>
-              <PenLine size={22} />
-            </Tool>
-            <Tool label="Link" onMouseDown={(event) => event.preventDefault()} onClick={() => insert(startLink)}>
-              <Link2 size={22} />
-            </Tool>
-            <Tool label="Lista" onMouseDown={(event) => event.preventDefault()} onClick={() => insert(startCheck)}>
-              <ListChecks size={22} />
-            </Tool>
-            <Tool label="Pronto" className="text-accent-ink" onClick={() => { flushBody(); setEditing(false) }}>
-              <Check size={22} />
-            </Tool>
-          </div>
+          <>
+            <FormatBar run={run} inTable={cursor.inTable} />
+            <div className="mx-auto flex max-w-3xl items-center justify-around px-2 py-1.5">
+              <Tool label="Foto" onClick={() => camera.current?.click()}>
+                <Camera size={22} />
+              </Tool>
+              <Tool label="Imagem" onClick={() => gallery.current?.click()}>
+                <ImagePlus size={22} />
+              </Tool>
+              <Tool label="Desenho" onClick={() => setDrawing('new')}>
+                <PenLine size={22} />
+              </Tool>
+              <RecordTool noteId={note.id} onRecorded={place} />
+              <Tool
+                label="Pronto"
+                className="text-accent-ink"
+                onClick={() => {
+                  flushBody()
+                  setEditing(false)
+                }}
+              >
+                <Check size={22} />
+              </Tool>
+            </div>
+          </>
         ) : (
           <div className="mx-auto flex max-w-3xl items-center gap-2 px-3 py-2">
-            <Button variant="primary" className="flex-1" onClick={() => { setEditing(true); requestAnimationFrame(() => textarea.current?.focus()) }}>
+            <Button variant="primary" className="flex-1" onClick={startEditing}>
               <Pencil size={18} /> Editar
             </Button>
-            <Tool label="NoneTask" onClick={() => { flushBody(); setSheet('send') }}>
+            <Tool
+              label="NoneTask"
+              onClick={() => {
+                flushBody()
+                setSheet('send')
+              }}
+            >
               <SendHorizontal size={22} />
             </Tool>
           </div>
@@ -371,6 +477,15 @@ function NoteView({ note }: { note: Note }) {
           onClose={() => setViewing(undefined)}
           onDelete={() => void removeMedia(viewing)}
           onEdit={viewing.kind === 'drawing' ? () => setDrawing(viewing) : undefined}
+          onPlace={
+            placed.has(viewing.id)
+              ? undefined
+              : () => {
+                  const id = viewing.id
+                  setViewing(undefined)
+                  place(id)
+                }
+          }
         />
       )}
       {drawing && (
@@ -382,20 +497,13 @@ function NoteView({ note }: { note: Note }) {
             setDrawing(undefined)
             setViewing(undefined)
             if (strokes.length === 0 && !editingId) return
-            void saveDrawing(note.id, strokes, background, editingId)
+            void saveDrawing(note.id, strokes, background, editingId).then((saved) => {
+              if (saved && !editingId) place(saved.id)
+            })
           }}
         />
       )}
     </div>
-  )
-}
-
-function Tool({ label, children, className, ...props }: { label: string; children: ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button type="button" aria-label={label} className={`flex min-w-12 flex-col items-center gap-0.5 rounded-xl px-2 py-1 transition hover:bg-surface-2 active:scale-90 ${className ?? 'text-ink-2'}`} {...props}>
-      {children}
-      <span className="text-[11px] font-medium">{label}</span>
-    </button>
   )
 }
 

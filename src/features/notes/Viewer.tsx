@@ -1,11 +1,24 @@
-import { Pencil, Trash2, X } from 'lucide-react'
+import { Pencil, TextCursorInput, Trash2, X } from 'lucide-react'
 import { IconButton } from '../../components/ui'
 import type { Media } from '../../db/types'
 import { FullScreen } from './FullScreen'
 import { DrawingSvg, Picture } from './parts'
 
-/** A picture or drawing on the whole screen, to look at, edit (a drawing) or delete. */
-export function Viewer({ media, onClose, onDelete, onEdit }: { media: Media; onClose: () => void; onDelete: () => void; onEdit?: () => void }) {
+/** A picture or drawing on the whole screen, to look at, edit (a drawing), put in the text or delete. */
+export function Viewer({
+  media,
+  onClose,
+  onDelete,
+  onEdit,
+  onPlace,
+}: {
+  media: Media
+  onClose: () => void
+  onDelete: () => void
+  onEdit?: () => void
+  /** Puts it in the note's text (when it isn't there yet). */
+  onPlace?: () => void
+}) {
   return (
     <FullScreen label={media.kind === 'drawing' ? 'Desenho' : 'Imagem'} onClose={onClose}>
       <header className="flex items-center justify-between gap-2 px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2">
@@ -13,6 +26,11 @@ export function Viewer({ media, onClose, onDelete, onEdit }: { media: Media; onC
           <X size={22} />
         </IconButton>
         <div className="flex gap-1">
+          {onPlace && (
+            <IconButton label="Pôr no texto" onClick={onPlace}>
+              <TextCursorInput size={20} />
+            </IconButton>
+          )}
           {onEdit && (
             <IconButton label="Editar desenho" onClick={onEdit}>
               <Pencil size={20} />

@@ -149,10 +149,17 @@ describe('note-media bucket', () => {
   const upload = (user: string, name: string, client?: string) =>
     asUser(user, `insert into storage.objects (bucket_id, name) values ('note-media', $1)`, [name], client)
 
-  it('is private, for pictures only', async () => {
+  it('is private, for pictures and recordings', async () => {
     const [bucket] = (await pg.query<{ public: boolean; allowed_mime_types: string[] }>(`select public, allowed_mime_types from storage.buckets where id = 'note-media'`)).rows
     expect(bucket.public).toBe(false)
-    expect(bucket.allowed_mime_types).toContain('image/webp')
+    expect(bucket.allowed_mime_types).toEqual(expect.arrayContaining(['image/webp', 'image/jpeg', 'audio/mp4', 'audio/webm', 'audio/wav']))
+    expect(bucket.allowed_mime_types.every((type) => /^(image|audio)\//.test(type))).toBe(true)
+  })
+
+  it('takes the recordings migration again without changing it', async () => {
+    const before = (await pg.query(`select file_size_limit, allowed_mime_types from storage.buckets where id = 'note-media'`)).rows
+    await pg.exec(readFileSync(migrationsDir + '20261216000000_note_media_audio.sql', 'utf8'))
+    expect((await pg.query(`select file_size_limit, allowed_mime_types from storage.buckets where id = 'note-media'`)).rows).toEqual(before)
   })
 
   it('lets a user add files only in their own folder', async () => {

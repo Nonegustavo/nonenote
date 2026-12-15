@@ -1,4 +1,5 @@
 import type { Note } from '../../db/types'
+import { MEDIA_LINE, tableCells } from './markdown'
 
 /** How a note's title shows when it has none. */
 export const UNTITLED = 'Sem título'
@@ -110,74 +111,23 @@ export function tagCounts(notes: Pick<Note, 'tags' | 'deleted'>[]): { tag: strin
 /** The start of a note's text, without markup, on one line. */
 export function excerpt(body: string, max = 140): string {
   const plain = body
+    .split('\n')
+    .filter((line) => !MEDIA_LINE.test(line) && !/^\s*```/.test(line) && !/^\s*\|(\s*:?-+:?\s*\|)+\s*$/.test(line))
+    .map((line) => (/^\s*\|.*\|\s*$/.test(line) ? tableCells(line).join(' · ') : line))
+    .join('\n')
     .replace(LINK, '$1')
-    .replace(/^\s*(#{1,3}\s+|[-*]\s+\[[ xX]\]\s+|[-*]\s+|\d+[.)]\s+)/gm, '')
-    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/^\s*(#{1,6}\s+|>\s?|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)/gm, '')
+    .replace(/^\s*([-*_])(\s*\1){2,}\s*$/gm, '')
+    .replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g, '$1')
+    .replace(/(\*\*|__|~~|==)(.+?)\1/g, '$2')
+    .replace(/(^|[^\p{L}\p{N}*])\*(?!\s)(.+?)\*/gu, '$1$2')
+    .replace(/`([^`\n]+)`/g, '$1')
     .replace(/\s+/g, ' ')
     .trim()
   return plain.length > max ? `${plain.slice(0, max - 1).trimEnd()}…` : plain
 }
 
-// --- The text, for showing ------------------------------------------------------------------------
-
-export type Inline =
-  | { kind: 'text'; text: string }
-  | { kind: 'bold'; text: string }
-  | { kind: 'link'; title: string }
-  | { kind: 'url'; url: string }
-
-export type Block =
-  | { kind: 'blank' }
-  | { kind: 'heading'; level: 1 | 2 | 3; parts: Inline[] }
-  | { kind: 'bullet'; indent: number; parts: Inline[] }
-  | { kind: 'numbered'; indent: number; number: string; parts: Inline[] }
-  | { kind: 'check'; indent: number; checked: boolean; line: number; parts: Inline[] }
-  | { kind: 'text'; parts: Inline[] }
-
-const INLINE = /\[\[([^[\]\n]+?)\]\]|\*\*(.+?)\*\*|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g
-
-/** One line's pieces: plain text, **bold**, [[links]] to notes and web addresses. */
-export function parseInline(line: string): Inline[] {
-  const parts: Inline[] = []
-  let last = 0
-  for (const match of line.matchAll(INLINE)) {
-    const at = match.index ?? 0
-    if (at > last) parts.push({ kind: 'text', text: line.slice(last, at) })
-    if (match[1] !== undefined) parts.push({ kind: 'link', title: match[1].trim() })
-    else if (match[2] !== undefined) parts.push({ kind: 'bold', text: match[2] })
-    else parts.push({ kind: 'url', url: match[3] })
-    last = at + match[0].length
-  }
-  if (last < line.length) parts.push({ kind: 'text', text: line.slice(last) })
-  return parts
-}
-
-const indentOf = (spaces: string) => Math.min(4, Math.floor(spaces.replace(/\t/g, '  ').length / 2))
-
-/** The text as blocks: headings (#), lists (- and 1.), checklists (- [ ]) and paragraphs. */
-export function parseBody(body: string): Block[] {
-  return body.split('\n').map((line, index): Block => {
-    if (!line.trim()) return { kind: 'blank' }
-    const heading = /^(#{1,3})\s+(.*)$/.exec(line)
-    if (heading) return { kind: 'heading', level: heading[1].length as 1 | 2 | 3, parts: parseInline(heading[2]) }
-    const check = /^(\s*)[-*]\s+\[([ xX])\]\s?(.*)$/.exec(line)
-    if (check) return { kind: 'check', indent: indentOf(check[1]), checked: check[2] !== ' ', line: index, parts: parseInline(check[3]) }
-    const bullet = /^(\s*)[-*]\s+(.*)$/.exec(line)
-    if (bullet) return { kind: 'bullet', indent: indentOf(bullet[1]), parts: parseInline(bullet[2]) }
-    const numbered = /^(\s*)(\d+)[.)]\s+(.*)$/.exec(line)
-    if (numbered) return { kind: 'numbered', indent: indentOf(numbered[1]), number: numbered[2], parts: parseInline(numbered[3]) }
-    return { kind: 'text', parts: parseInline(line) }
-  })
-}
-
-/** The text with the checkbox on that line ticked or unticked. */
-export function toggleCheck(body: string, line: number): string {
-  const lines = body.split('\n')
-  const current = lines[line]
-  if (current === undefined) return body
-  lines[line] = current.replace(/^(\s*[-*]\s+\[)([ xX])(\])/, (_whole, open: string, mark: string, close: string) => `${open}${mark === ' ' ? 'x' : ' '}${close}`)
-  return lines.join('\n')
-}
+export { parseBody, parseInline, toggleCheck, type Block, type Inline } from './markdown'
 
 /**
  * The [[ the user is typing a link in, just before the cursor: what was typed after it, and where it
@@ -200,4 +150,17 @@ export function completeLink(text: string, cursor: number, title: string): { tex
   const rest = text.slice(cursor).startsWith(']]') ? text.slice(cursor + 2) : text.slice(cursor)
   const inserted = `[[${title}]]`
   return { text: text.slice(0, from) + inserted + rest, cursor: from + inserted.length }
+}
+
+/** A note as text to send to another app: the title, then the text, with links as plain words and without the lines of pictures. */
+export function shareText(note: Pick<Note, 'title' | 'body'>): string {
+  const body = note.body
+    .split('\n')
+    .filter((line) => !MEDIA_LINE.test(line))
+    .join('\n')
+    .replace(LINK, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  const title = note.title.trim()
+  return [title, body].filter(Boolean).join('\n\n')
 }

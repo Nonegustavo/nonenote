@@ -1,5 +1,5 @@
 import { CloudOff, ImageOff, LoaderCircle } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { cx } from '../../components/ui'
 import type { BookColor, Media } from '../../db/types'
 import { strokeColor, strokePath } from './drawing'
@@ -73,4 +73,14 @@ export function Picture({ media, className, fit = 'cover' }: { media: Media; cla
 /** A picture or a drawing in a box of a fixed size. */
 export function MediaThumb({ media, className }: { media: Media; className?: string }) {
   return media.kind === 'drawing' ? <DrawingSvg media={media} className={cx('object-cover', className)} /> : <Picture media={media} className={className} />
+}
+
+/** A tool of a note's bottom bar: an icon over its name. */
+export function Tool({ label, children, className, ...props }: { label: string; children: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" aria-label={label} className={`flex min-w-12 flex-col items-center gap-0.5 rounded-xl px-2 py-1 transition hover:bg-surface-2 active:scale-90 ${className ?? 'text-ink-2'}`} {...props}>
+      {children}
+      <span className="text-[11px] font-medium">{label}</span>
+    </button>
+  )
 }

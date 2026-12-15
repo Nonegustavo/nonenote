@@ -43,6 +43,28 @@ describe('syncFiles', () => {
     expect(await db.fileJobs.count()).toBe(0)
   })
 
+  it('sends the other files when one is refused, and tries that one again later', async () => {
+    const db = newDb()
+    const store = new MemoryStore()
+    const refused = new Error('mime type not allowed')
+    const upload = store.upload.bind(store)
+    store.upload = async (path: string, blob: Blob) => {
+      if (path.endsWith('m1.webp')) throw refused
+      await upload(path, blob)
+    }
+    await db.media.bulkPut([picture('m1'), picture('m2')])
+    await db.blobs.bulkPut([{ id: 'm1', blob: new Blob(['x']) }, { id: 'm2', blob: new Blob(['y']) }])
+    await db.fileJobs.bulkPut([
+      { id: 'm1', op: 'upload', path: '', at: 0 },
+      { id: 'm2', op: 'upload', path: '', at: 0 },
+    ])
+
+    await expect(syncFiles(db, store, 'user-a')).rejects.toBe(refused)
+
+    expect([...store.files.keys()]).toEqual(['user-a/m2.webp'])
+    expect((await db.fileJobs.toArray()).map((job) => job.id)).toEqual(['m1'])
+  })
+
   it('waits a minute before deleting, and keeps a picture brought back', async () => {
     const db = newDb()
     const store = new MemoryStore()

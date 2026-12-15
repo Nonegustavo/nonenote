@@ -9,9 +9,14 @@ export function useSettings(): Settings {
   return useLiveQuery(() => db.settings.get(SETTINGS_ID), []) ?? fallbackSettings
 }
 
-/** Every live note; undefined while loading. */
+/** Every live note (not in the trash); undefined while loading. */
 export function useNotes(): Note[] | undefined {
-  return useLiveQuery(() => db.notes.filter((note) => !note.deleted).toArray(), [])
+  return useLiveQuery(() => db.notes.filter((note) => !note.deleted && !note.trashedAt).toArray(), [])
+}
+
+/** The notes in the trash, the most recently thrown away first. */
+export function useTrash(): Note[] | undefined {
+  return useLiveQuery(async () => (await db.notes.filter((note) => !note.deleted && Boolean(note.trashedAt)).toArray()).sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0)), [])
 }
 
 /** One note (deleted ones too, so a screen can tell); undefined while loading, null when not here. */
@@ -36,7 +41,7 @@ export function useNoteMedia(noteId: string): Media[] | undefined {
 export function useCovers(): Map<string, Media> | undefined {
   return useLiveQuery(async () => {
     const covers = new Map<string, Media>()
-    for (const item of await db.media.filter((m) => !m.deleted).toArray()) {
+    for (const item of await db.media.filter((m) => !m.deleted && m.kind !== 'audio').toArray()) {
       const current = covers.get(item.noteId)
       if (!current || item.order < current.order) covers.set(item.noteId, item)
     }

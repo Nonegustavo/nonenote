@@ -1,6 +1,8 @@
 import { Library, NotebookPen, Settings, type LucideIcon } from 'lucide-react'
 import { Suspense, useEffect } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
+import { useSharedIn } from '../features/notes/receive'
+import { purgeTrash } from '../features/notes/store'
 import { SyncLine } from '../features/settings/SyncLine'
 import { toneColor, ToneContext, type Tone } from './tone'
 import { cx } from './ui'
@@ -37,6 +39,12 @@ window.nonenoteBack = () => {
 
 export function Layout() {
   const { pathname } = useLocation()
+  // Shares from other apps (Android) open as new notes.
+  useSharedIn()
+  // Notes in the trash for more than 30 days go for good, once per start.
+  useEffect(() => {
+    void purgeTrash().catch(() => undefined)
+  }, [])
   const tone = toneFor(pathname)
   // A note's page has its own bar at the bottom (its tools), in place of the sections.
   const inNote = pathname.startsWith('/nota/')

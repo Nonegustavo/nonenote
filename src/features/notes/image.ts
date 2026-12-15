@@ -5,7 +5,11 @@ export function fitSize(width: number, height: number, max: number): { width: nu
 }
 
 /** The file's extension for a picture's type. */
-export const extensionOf = (mime: string): string => (mime === 'image/webp' ? 'webp' : mime === 'image/png' ? 'png' : 'jpg')
+export function extensionOf(mime: string): string {
+  const type = mime.split(';')[0].trim()
+  const known: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/wav': 'wav' }
+  return known[type] ?? (type.startsWith('audio/') ? 'webm' : 'jpg')
+}
 
 export interface Picture {
   blob: Blob
