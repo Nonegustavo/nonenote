@@ -7,6 +7,7 @@ import {
   ImagePlus,
   Link2,
   ListChecks,
+  Pencil,
   PenLine,
   Pin,
   PinOff,
@@ -213,15 +214,6 @@ function NoteView({ note }: { note: Note }) {
         <IconButton label="Apagar nota" onClick={() => void removeNote()}>
           <Trash2 size={20} />
         </IconButton>
-        {editing ? (
-          <Button size="sm" variant="primary" onClick={() => { flushBody(); setEditing(false) }}>
-            <Check size={16} /> Pronto
-          </Button>
-        ) : (
-          <Button size="sm" onClick={() => setEditing(true)}>
-            <PenLine size={16} /> Editar
-          </Button>
-        )}
       </header>
 
       <div className="px-4">
@@ -305,26 +297,37 @@ function NoteView({ note }: { note: Note }) {
       </div>
 
       <nav aria-label="Ferramentas da nota" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-around px-2 py-1.5">
-          <Tool label="Foto" onClick={() => camera.current?.click()}>
-            <Camera size={22} />
-          </Tool>
-          <Tool label="Imagem" onClick={() => gallery.current?.click()}>
-            <ImagePlus size={22} />
-          </Tool>
-          <Tool label="Desenho" onClick={() => setDrawing('new')}>
-            <PenLine size={22} />
-          </Tool>
-          <Tool label="Link" onMouseDown={(event) => event.preventDefault()} onClick={() => insert(startLink)}>
-            <Link2 size={22} />
-          </Tool>
-          <Tool label="Lista" onMouseDown={(event) => event.preventDefault()} onClick={() => insert(startCheck)}>
-            <ListChecks size={22} />
-          </Tool>
-          <Tool label="NoneTask" onClick={() => { flushBody(); setSheet('send') }}>
-            <SendHorizontal size={22} />
-          </Tool>
-        </div>
+        {editing ? (
+          <div className="mx-auto flex max-w-3xl items-center justify-around px-2 py-1.5">
+            <Tool label="Foto" onClick={() => camera.current?.click()}>
+              <Camera size={22} />
+            </Tool>
+            <Tool label="Imagem" onClick={() => gallery.current?.click()}>
+              <ImagePlus size={22} />
+            </Tool>
+            <Tool label="Desenho" onClick={() => setDrawing('new')}>
+              <PenLine size={22} />
+            </Tool>
+            <Tool label="Link" onMouseDown={(event) => event.preventDefault()} onClick={() => insert(startLink)}>
+              <Link2 size={22} />
+            </Tool>
+            <Tool label="Lista" onMouseDown={(event) => event.preventDefault()} onClick={() => insert(startCheck)}>
+              <ListChecks size={22} />
+            </Tool>
+            <Tool label="Pronto" className="text-accent-ink" onClick={() => { flushBody(); setEditing(false) }}>
+              <Check size={22} />
+            </Tool>
+          </div>
+        ) : (
+          <div className="mx-auto flex max-w-3xl items-center gap-2 px-3 py-2">
+            <Button variant="primary" className="flex-1" onClick={() => { setEditing(true); requestAnimationFrame(() => textarea.current?.focus()) }}>
+              <Pencil size={18} /> Editar
+            </Button>
+            <Tool label="NoneTask" onClick={() => { flushBody(); setSheet('send') }}>
+              <SendHorizontal size={22} />
+            </Tool>
+          </div>
+        )}
       </nav>
 
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(event) => void addFiles(event)} />
@@ -387,9 +390,9 @@ function NoteView({ note }: { note: Note }) {
   )
 }
 
-function Tool({ label, children, ...props }: { label: string; children: ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+function Tool({ label, children, className, ...props }: { label: string; children: ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button type="button" aria-label={label} className="flex min-w-12 flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-ink-2 transition hover:bg-surface-2 active:scale-90" {...props}>
+    <button type="button" aria-label={label} className={`flex min-w-12 flex-col items-center gap-0.5 rounded-xl px-2 py-1 transition hover:bg-surface-2 active:scale-90 ${className ?? 'text-ink-2'}`} {...props}>
       {children}
       <span className="text-[11px] font-medium">{label}</span>
     </button>
