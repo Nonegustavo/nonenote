@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#B45309</color>
-    <!-- Behind the icon on Android 12+'s own launch screen. -->
-    <color name="splash_background">#B45309</color>
+    <!-- NoneNote's blue (the None family's icons: one color per app). -->
+    <color name="ic_launcher_background">#72A7F2</color>
+    <!-- Behind the icon on Android 12+'s own launch screen: the app's graphite page. -->
+    <color name="splash_background">#15161A</color>
 </resources>

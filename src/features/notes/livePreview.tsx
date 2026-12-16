@@ -287,26 +287,27 @@ const linesPlugin = ViewPlugin.fromClass(
 )
 
 const previewTheme = EditorView.theme({
-  '.cm-pv-cell': { display: 'inline-flex', width: 'var(--g)', height: 'var(--g)', alignItems: 'center', justifyContent: 'center', verticalAlign: 'top' },
-  '.cm-pv-dot': { width: '6px', height: '6px', borderRadius: '9999px', backgroundColor: 'var(--ink)' },
-  '.cm-pv-check': { cursor: 'pointer' },
+  // A row of the paper; what is drawn in it sits a little high, by the text on the row's rule (--rule-at).
+  '.cm-pv-cell': { display: 'inline-flex', boxSizing: 'border-box', width: 'var(--g)', height: 'var(--g)', paddingBottom: '2px', alignItems: 'center', justifyContent: 'center', verticalAlign: 'top' },
+  '.cm-pv-dot': { width: '6px', height: '6px', borderRadius: '9999px', backgroundColor: 'var(--ink-2)' },
+  '.cm-pv-check': { cursor: 'pointer', paddingBottom: '6px' },
   '.cm-pv-box': {
     display: 'flex',
-    width: '18px',
-    height: '18px',
+    width: '16px',
+    height: '16px',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: '5px',
-    border: '2px solid var(--baseline)',
-    color: 'white',
+    borderRadius: '4px',
+    border: '2px solid var(--accent)',
+    color: 'var(--on-accent)',
   },
-  '.cm-pv-box.is-checked': { borderColor: 'var(--accent)', backgroundColor: 'var(--accent)' },
-  '.cm-pv-done': { color: 'var(--muted)', textDecoration: 'line-through' },
+  '.cm-pv-box.is-checked': { backgroundColor: 'var(--accent)' },
+  '.cm-pv-done': { color: 'var(--ink-2)', textDecoration: 'line-through' },
   '.cm-pv-rule': { display: 'inline-block', width: '100%', height: '1px', verticalAlign: 'middle', backgroundColor: 'var(--baseline)' },
   '.cm-pv-quote': { paddingLeft: '12px !important', boxShadow: 'inset 3px 0 var(--baseline)', color: 'var(--ink-2)', fontStyle: 'italic' },
-  '.cm-pv-code': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.875rem', backgroundColor: 'var(--surface-2)', paddingLeft: '8px !important' },
-  '.cm-pv-fence': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.875rem', backgroundColor: 'var(--surface-2)', paddingLeft: '8px !important', color: 'var(--muted)' },
-  '.cm-preview-table': { cursor: 'text', overflowX: 'auto' },
+  '.cm-pv-code': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.875rem', backgroundColor: 'var(--plane)', paddingLeft: '8px !important' },
+  '.cm-pv-fence': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.875rem', backgroundColor: 'var(--plane)', paddingLeft: '8px !important', color: 'var(--muted)' },
+  '.cm-preview-table': { cursor: 'text', overflowX: 'auto', fontFamily: 'var(--sans)' },
 })
 
 /** The visual mode, and the pictures and tables of both modes. Start in `mode`. */

@@ -5,6 +5,11 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { bundleStarted, switchBundle } from './ota/boot'
 import { startSync } from './sync/controller'
+// The family's fonts, served with the app (they work offline): Inter for the app, Newsreader (with its
+// optical sizes) for the notes.
+import '@fontsource-variable/inter'
+import '@fontsource-variable/newsreader/opsz.css'
+import '@fontsource-variable/newsreader/opsz-italic.css'
 import './index.css'
 
 async function boot() {

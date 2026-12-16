@@ -85,7 +85,7 @@ export function RecordTool({ noteId, onRecorded }: { noteId: string; onRecorded:
         <div role="dialog" aria-label="Gravando áudio" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-lg">
           <div className="mx-auto max-w-3xl space-y-3 px-4 py-4">
             <div className="flex items-center gap-2 text-sm font-medium">
-              <span className={`size-2.5 rounded-full ${state.kind === 'recording' ? 'animate-pulse bg-red-500' : 'bg-muted'}`} />
+              <span className={`size-2.5 rounded-full ${state.kind === 'recording' ? 'animate-pulse bg-critical' : 'bg-muted'}`} />
               {state.kind === 'recording' ? `Gravando ${clock(now - state.startedAt)}` : state.kind === 'starting' ? 'Abrindo o microfone…' : 'Guardando…'}
             </div>
             <p className="max-h-32 min-h-10 overflow-y-auto text-sm text-ink-2" aria-live="polite">

@@ -1,98 +1,49 @@
 @import "tailwindcss";
 
-/* Semantic color tokens. Chart chrome and series colors follow the validated
-   reference palette; the brand accent (teal) is only used for UI controls. */
+/* Folhas 2, the identity of the None family: a dark graphite theme shared by the four apps, and one
+   accent per app (NoneNote's is blue). Inter for the app, Newsreader for the notes themselves. */
 :root {
-  color-scheme: light;
-  --plane: #f9f9f7;
-  --surface: #fcfcfb;
-  --surface-2: #f0efec;
-  --pill: #fcfcfb;
-  --ink: #0b0b0b;
-  --ink-2: #52514e;
-  --muted: #898781;
-  --line: #e1e0d9;
-  --baseline: #c3c2b7;
-  --accent: #b45309;
-  --accent-ink: #b45309;
-  --series-1: #2a78d6;
-  --series-1-track: #cde2fb;
-  --series-2: #eb6834;
-  --good: #006300;
-  --critical: #d03b3b;
+  color-scheme: dark;
+  --sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --serif: 'Newsreader Variable', Newsreader, Georgia, 'Times New Roman', serif;
 
-  /* One color per section of the app, for its icons, tiles and meters (never for text on its own). */
-  --tone-notes: #b45309;
-  --tone-books: #0f766e;
-  --tone-settings: #57534e;
+  /* The family's graphite: around the app on a wide screen, the page, the blocks, the lines. */
+  --outside: #0f1013;
+  --plane: #15161a;
+  --surface: #1c1e23;
+  --surface-2: #24262c;
+  --pill: #2b2e35;
+  --ink: #eceae4;
+  --ink-2: #a3a29c;
+  --muted: #8b8a85;
+  --line: #2b2e35;
+  --baseline: #3b3e46;
+  /* NoneNote's blue, and the dark text that goes on it. */
+  --accent: #72a7f2;
+  --accent-ink: #72a7f2;
+  --on-accent: #15161a;
+  --series-1: #72a7f2;
+  --series-1-track: #233249;
+  --series-2: #e3a452;
+  --good: #4db6ae;
+  --critical: #f2766b;
 
-  /* The colors of the books (their spines in the lists). */
-  --book-amber: #d97706;
-  --book-rose: #e11d48;
-  --book-violet: #7c3aed;
-  --book-blue: #2563eb;
-  --book-teal: #0d9488;
-  --book-green: #16a34a;
-  --book-stone: #78716c;
+  /* The sections of the app all take the app's blue; the settings stay gray. */
+  --tone-notes: #72a7f2;
+  --tone-books: #72a7f2;
+  --tone-settings: #a3a29c;
 
-  /* The dots of the page. */
-  --dot: #d6d4cc;
-}
+  /* The colors of the books (their spines in the lists), bright enough for the dark page. */
+  --book-amber: #e3a452;
+  --book-rose: #f07a92;
+  --book-violet: #a98bf0;
+  --book-blue: #72a7f2;
+  --book-teal: #4db6ae;
+  --book-green: #7cc46f;
+  --book-stone: #a3a29c;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --plane: #0d0d0d;
-    --surface: #1a1a19;
-    --surface-2: #2c2c2a;
-    --pill: #4a4a46;
-    --ink: #f0efec;
-    --ink-2: #c3c2b7;
-    --muted: #898781;
-    --line: #2c2c2a;
-    --baseline: #383835;
-    --accent: #b45309;
-    --accent-ink: #fbbf24;
-    --series-1: #3987e5;
-    --series-1-track: #0d366b;
-    --series-2: #d95926;
-    --good: #0ca30c;
-    --critical: #d03b3b;
-
-    --tone-notes: #fbbf24;
-    --tone-books: #2dd4bf;
-    --tone-settings: #a8a29e;
-
-    --dot: #2f2f2c;
-  }
-}
-
-/* Inside a section, and inside a card or sheet of one, the controls take the section's color:
-   primary buttons, switches, selected tabs, links, focus rings. `--accent` carries white text and
-   `--accent-ink` is text on the surface, so both are darker steps of the tone in light mode. */
-[data-tone='notes'] {
-  --accent: #b45309;
-  --accent-ink: #b45309;
-}
-[data-tone='books'] {
-  --accent: #0f766e;
-  --accent-ink: #0f766e;
-}
-[data-tone='settings'] {
-  --accent: #57534e;
-  --accent-ink: #57534e;
-}
-
-@media (prefers-color-scheme: dark) {
-  [data-tone='notes'] {
-    --accent-ink: #fbbf24;
-  }
-  [data-tone='books'] {
-    --accent-ink: #2dd4bf;
-  }
-  [data-tone='settings'] {
-    --accent-ink: #a8a29e;
-  }
+  /* The dots of a drawing's page. */
+  --dot: #3b3e46;
 }
 
 @theme inline {
@@ -107,11 +58,17 @@
   --color-baseline: var(--baseline);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
+  --color-paper: var(--paper);
+  --color-outside: var(--outside);
   --color-series-1: var(--series-1);
   --color-series-1-track: var(--series-1-track);
   --color-series-2: var(--series-2);
   --color-good: var(--good);
   --color-critical: var(--critical);
+
+  --font-sans: var(--sans);
+  --font-serif: var(--serif);
 
   --animate-enter: enter 220ms ease-out backwards;
   --animate-fade: fade 180ms ease-out backwards;
@@ -230,41 +187,83 @@ body {
 }
 
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--sans);
   -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* A note's page: a sheet of the dot-grid notebook, as in NoneTask. Every line of text is one row of
-   the grid (--g tall), the dots fall on the corners of the squares, and the page's padding is one square. */
+::selection {
+  background: color-mix(in oklab, var(--accent) 32%, transparent);
+}
+
+/* A note's page: a sheet of ruled paper. Every line of text is one row (--g tall), with a rule under it
+   where the text sits, and a margin in the app's blue on the left. The rows start at the top of the page
+   (the padding is whole rows), and --rule-at is where in its row a line's rule is drawn: just under the
+   baseline of the note's text (Newsreader at --note-size on a --g line). */
 :root {
   --g: 28px;
-  --paper: #fdfcf8;
+  --paper: #1c1e23;
+  --rule: #30333b;
+  --rule-at: 20px;
+  --margin-at: 40px;
+  --paper-left: 52px;
+  --paper-right: 16px;
+  --note-size: 18px;
+  --title-size: 26px;
 }
-@media (prefers-color-scheme: dark) {
+@media (min-width: 64rem) {
   :root {
-    --paper: #1a1a19;
+    --margin-at: 72px;
+    --paper-left: 100px;
+    --paper-right: 56px;
+    --note-size: 19px;
+    --title-size: 34px;
   }
 }
 
+/* In the components layer, so a utility can still change the page (its corners on the phone, say). */
+@layer components {
 .paper {
   position: relative;
-  padding: var(--g);
-  border-radius: 6px;
+  padding: 0 var(--paper-right) var(--g) var(--paper-left);
+  border-radius: 4px 12px 12px 4px;
   background-color: var(--paper);
-  background-image: radial-gradient(circle, var(--dot) 1.2px, transparent 1.4px);
-  background-size: var(--g) var(--g);
-  /* The gradient draws its dot in the middle of each square: half a square back puts it on the corner. */
-  background-position: calc(var(--g) / -2) calc(var(--g) / -2);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.06),
-    0 6px 24px -12px rgb(0 0 0 / 0.18);
-  border: 1px solid var(--line);
-  /* The border shouldn't push the grid off the page's own squares. */
-  background-origin: padding-box;
-  background-clip: padding-box;
+  background-image:
+    linear-gradient(
+      to right,
+      transparent calc(var(--margin-at) - 1px),
+      color-mix(in oklab, var(--accent) 35%, transparent) calc(var(--margin-at) - 1px),
+      color-mix(in oklab, var(--accent) 35%, transparent) var(--margin-at),
+      transparent var(--margin-at)
+    ),
+    linear-gradient(to bottom, transparent var(--rule-at), var(--rule) var(--rule-at), var(--rule) calc(var(--rule-at) + 1px), transparent calc(var(--rule-at) + 1px));
+  background-size:
+    100% 100%,
+    100% var(--g);
+  background-repeat: no-repeat, repeat;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.4);
+  font-family: var(--serif);
+  font-size: var(--note-size);
+  font-optical-sizing: auto;
 }
 
-/* One line of the page: a row of squares, as tall as the text's line, and wrapped text keeps to the rows. */
+/* The note's title, in the paper's second row: as tall as two rows so its letters aren't cut, and moved
+   up by what a type larger than the text drops below the text's baseline (Newsreader's baseline is
+   0.235em under the middle of its line). */
+.paper-title {
+  display: block;
+  width: 100%;
+  height: calc(var(--g) * 2);
+  line-height: calc(var(--g) * 2);
+  font-family: var(--serif);
+  font-size: var(--title-size);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transform: translateY(calc((var(--note-size) - var(--title-size)) * 0.235));
+}
+}
+
+/* One line of the page: a row of the paper, as tall as the text's line, and wrapped text keeps to the rows. */
 .g-line {
   min-height: var(--g);
   line-height: var(--g);

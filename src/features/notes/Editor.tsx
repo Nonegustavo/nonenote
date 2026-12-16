@@ -207,14 +207,14 @@ export function Editor({
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace'
 
 const noteHighlight = HighlightStyle.define([
-  { tag: tags.heading1, fontSize: '1.25rem', fontWeight: '600' },
-  { tag: tags.heading2, fontSize: '1.125rem', fontWeight: '600' },
+  { tag: tags.heading1, fontSize: '1.4em', fontWeight: '600' },
+  { tag: tags.heading2, fontSize: '1.2em', fontWeight: '600' },
   { tag: [tags.heading3, tags.heading4, tags.heading5, tags.heading6], fontWeight: '600', color: 'var(--ink-2)' },
   { tag: tags.heading, fontWeight: '600' },
   { tag: tags.strong, fontWeight: '700' },
   { tag: tags.emphasis, fontStyle: 'italic' },
-  { tag: tags.strikethrough, textDecoration: 'line-through', color: 'var(--muted)' },
-  { tag: tags.monospace, fontFamily: MONO, fontSize: '0.9em', backgroundColor: 'var(--surface-2)', borderRadius: '3px' },
+  { tag: tags.strikethrough, textDecoration: 'line-through', color: 'var(--ink-2)' },
+  { tag: tags.monospace, fontFamily: MONO, fontSize: '0.85em', backgroundColor: 'var(--plane)', borderRadius: '3px' },
   { tag: tags.quote, color: 'var(--ink-2)', fontStyle: 'italic' },
   { tag: [tags.link, tags.url], color: 'var(--accent-ink)' },
   // The marks themselves (# * ` > - | and the like): in view, but faded.
@@ -223,18 +223,18 @@ const noteHighlight = HighlightStyle.define([
 ])
 
 const noteTheme = EditorView.theme({
-  '&': { backgroundColor: 'transparent', fontSize: '1rem' },
+  '&': { backgroundColor: 'transparent', fontSize: 'var(--note-size)' },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'inherit', lineHeight: 'var(--g)', overflow: 'visible' },
   '.cm-content': { padding: '0', minHeight: 'calc(var(--g) * 4)', caretColor: 'var(--accent-ink)' },
   '.cm-line': { padding: '0', lineHeight: 'var(--g)' },
-  '.cm-placeholder': { color: 'var(--muted)' },
+  '.cm-placeholder': { color: 'var(--muted)', fontStyle: 'italic' },
   '.cm-cursor': { borderLeftColor: 'var(--accent-ink)', borderLeftWidth: '2px' },
   '.cm-wikilink': { color: 'var(--accent-ink)', fontWeight: '500' },
   '.cm-marked': { backgroundColor: 'color-mix(in oklab, var(--book-amber) 30%, transparent)', borderRadius: '3px' },
   '.cm-table-line': { fontFamily: MONO, fontSize: '0.875rem' },
-  '.cm-media-line': { fontSize: '0.75rem', color: 'var(--muted)' },
-  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: 'color-mix(in oklab, var(--accent) 25%, transparent) !important' },
+  '.cm-media-line': { fontFamily: 'var(--sans)', fontSize: '0.75rem', color: 'var(--muted)' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: 'color-mix(in oklab, var(--accent) 32%, transparent) !important' },
 })
 
 /** [[links]] to other notes, in the accent color. */

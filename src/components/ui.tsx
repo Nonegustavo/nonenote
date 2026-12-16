@@ -27,6 +27,7 @@ export function Page({
   back,
   actions,
   icon,
+  mark,
   tone,
   wide,
   children,
@@ -38,6 +39,8 @@ export function Page({
   actions?: ReactNode
   /** The section's icon, on a tile of its color, next to the title. */
   icon?: LucideIcon
+  /** In place of the icon's tile: the app's own mark (the clipboard, on the notes' screen). */
+  mark?: ReactNode
   tone?: Tone
   /** On a wide screen (the computer), room for two columns of cards: see Columns. The phone doesn't change. */
   wide?: boolean
@@ -64,9 +67,9 @@ export function Page({
       )}
       <header className="mb-4 flex items-end justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          {icon && tone && <IconTile icon={icon} tone={tone} size="md" />}
+          {mark ?? (icon && tone && <IconTile icon={icon} tone={tone} size="md" />)}
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            <h1 className="font-serif text-[26px] leading-tight font-semibold">{title}</h1>
             {subtitle && <p className="text-sm text-ink-2 first-letter:uppercase">{subtitle}</p>}
           </div>
         </div>
@@ -124,12 +127,12 @@ export function Card({
   const card = (
     <section
       data-tone={tone}
-      className={cx('rounded-2xl border border-line bg-surface p-4', fill && 'flex h-full flex-col', className)}
+      className={cx('rounded-xl bg-surface p-4', fill && 'flex h-full flex-col', className)}
     >
       {(title || action) && (
         <div className="mb-3 flex min-h-8 shrink-0 items-center justify-between gap-2">
           {title && (
-            <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink-2">
+            <h2 className="flex min-w-0 items-center gap-2 text-xs font-semibold tracking-[0.06em] text-ink-2 uppercase">
               {icon && tone && <IconTile icon={icon} tone={tone} />}
               <span className="min-w-0">{title}</span>
             </h2>
@@ -147,10 +150,10 @@ export function Card({
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent text-white hover:brightness-110',
-  secondary: 'bg-surface-2 text-ink hover:brightness-95',
+  primary: 'bg-accent font-semibold text-on-accent hover:brightness-110',
+  secondary: 'bg-surface-2 text-ink hover:bg-pill',
   ghost: 'text-ink-2 hover:bg-surface-2',
-  danger: 'bg-critical text-white hover:brightness-110',
+  danger: 'bg-critical font-semibold text-on-accent hover:brightness-110',
 }
 
 export function Button({
@@ -163,8 +166,8 @@ export function Button({
     <button
       type="button"
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-xl font-medium transition active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50',
-        size === 'sm' ? 'h-9 px-3 text-sm' : 'h-11 px-4',
+        'inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50',
+        size === 'sm' ? 'h-10 px-3.5 text-sm' : 'h-11 px-4',
         variants[variant],
         className,
       )}
@@ -236,7 +239,7 @@ export function clockHintIfDifferent(text: string): ReactNode {
 }
 
 const inputClass =
-  'h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-accent-ink focus:ring-2 focus:ring-accent/30'
+  'h-11 w-full min-w-0 rounded-[10px] border border-line bg-plane px-3 text-base text-ink outline-none transition placeholder:text-muted focus:border-accent-ink focus:ring-2 focus:ring-accent/30'
 
 export function TextInput({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cx(inputClass, className)} {...props} />
@@ -408,7 +411,7 @@ export function Switch({
     >
       <span
         className={cx(
-          'inline-block size-5 rounded-full bg-white shadow transition-transform',
+          'inline-block size-5 rounded-full bg-ink shadow transition-transform',
           checked ? 'translate-x-5.5' : 'translate-x-0.5',
         )}
       />
@@ -467,7 +470,7 @@ export function SkeletonCard({ lines = 3, className }: { lines?: number; classNa
     <section
       aria-busy="true"
       aria-label="Carregando"
-      className={cx('rounded-2xl border border-line bg-surface p-4', fill && 'h-full overflow-hidden', className)}
+      className={cx('rounded-xl bg-surface p-4', fill && 'h-full overflow-hidden', className)}
     >
       <Skeleton className="mb-4 h-4 w-1/3" />
       <div className="space-y-3">

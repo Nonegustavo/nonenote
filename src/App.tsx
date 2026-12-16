@@ -4,6 +4,7 @@ import { Layout } from './components/Layout'
 import { ToastProvider } from './components/Toast'
 import { Button } from './components/ui'
 import NotesPage from './features/notes/NotesPage'
+import NotesShell from './features/notes/NotesShell'
 
 // Hash routing works the same on GitHub Pages, in the installed PWA and inside Capacitor.
 const NotePage = lazy(() => import('./features/notes/NotePage'))
@@ -19,9 +20,15 @@ const router = createHashRouter([
     element: <Layout />,
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <NotesPage /> },
-      // NoneTask links a bullet to its note here (#/nota/<id>), and the Android app opens it from nonenote://app/nota/<id>.
-      { path: 'nota/:id', element: <NotePage /> },
+      {
+        // On the computer, the list of notes stays beside the open note.
+        element: <NotesShell />,
+        children: [
+          { index: true, element: <NotesPage /> },
+          // NoneTask links a bullet to its note here (#/nota/<id>), and the Android app opens it from nonenote://app/nota/<id>.
+          { path: 'nota/:id', element: <NotePage /> },
+        ],
+      },
       { path: 'nova', element: <NewNote /> },
       // A day's note: NoneTask opens it from a day's page (#/dia/AAAA-MM-DD, nonenote://app/dia/AAAA-MM-DD).
       { path: 'dia/:day', element: <DailyNote /> },

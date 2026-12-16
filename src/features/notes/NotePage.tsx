@@ -32,7 +32,8 @@ import { RecordTool } from './RecordTool'
 import { ShareButton } from './share'
 import { db, SETTINGS_ID } from '../../db/schema'
 import type { Media, Note } from '../../db/types'
-import { formatDay, shiftDay } from '../../lib/dates'
+import { formatDay, formatTime, listDay, shiftDay } from '../../lib/dates'
+import { useToday } from '../../lib/useToday'
 import { isAndroidApp } from '../../lib/platform'
 import { useSyncState } from '../../sync/controller'
 import { supabase } from '../../sync/supabase'
@@ -86,6 +87,7 @@ function NoteView({ note }: { note: Note }) {
   const settings = useSettings()
   const media = useNoteMedia(note.id)
   const mode = settings.editorMode ?? 'visual'
+  const today = useToday()
 
   const [title, setTitle] = useState(note.title)
   const [body, setBody] = useState(note.body)
@@ -258,12 +260,19 @@ function NoteView({ note }: { note: Note }) {
     toast({ message: template ? 'Agora é um modelo. Ele aparece em Modelos e no botão de nota nova.' : 'Não é mais um modelo.' })
   }
 
+  const toggleMode = () => void patch(db.settings, SETTINGS_ID, { editorMode: mode === 'visual' ? 'text' : 'visual' })
+  const edited = `editada ${listDay(note.updatedAt, today)}, ${formatTime(note.updatedAt)}`
+
   const created = formatDay(new Date(note.createdAt).toISOString().slice(0, 10), "d 'de' MMMM 'de' yyyy")
 
   return (
-    <div data-tone="notes" className={`mx-auto w-full max-w-3xl ${editing ? 'pb-[calc(env(safe-area-inset-bottom)+8.5rem)]' : 'pb-[calc(env(safe-area-inset-bottom)+5.5rem)]'}`}>
-      <header className="sticky top-0 z-20 flex items-center gap-1 bg-plane/90 px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-1 backdrop-blur">
-        <IconButton label="Voltar" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}>
+    <div
+      data-tone="notes"
+      className={`mx-auto w-full max-w-3xl lg:flex lg:min-h-[calc(100dvh-6rem)] lg:max-w-none lg:flex-col lg:pb-4 ${editing ? 'pb-[calc(env(safe-area-inset-bottom)+8.5rem)]' : 'pb-[calc(env(safe-area-inset-bottom)+5.5rem)]'}`}
+    >
+      <header className="sticky top-0 z-20 flex items-center gap-1 bg-plane/90 px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-1 backdrop-blur lg:-mx-1 lg:px-0 lg:pt-2 lg:pb-2">
+        {/* On the computer the list is beside the note: no way back needed. */}
+        <IconButton label="Voltar" className="lg:hidden" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}>
           <ArrowLeft size={22} />
         </IconButton>
         {note.daily && (
@@ -278,16 +287,30 @@ function NoteView({ note }: { note: Note }) {
         )}
         <div className="flex-1" />
         {editing && (
-          <IconButton
-            label={mode === 'visual' ? 'Escrever em texto puro (markdown)' : 'Escrever vendo como fica'}
-            // The editor keeps the focus (and the keyboard stays up).
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => void patch(db.settings, SETTINGS_ID, { editorMode: mode === 'visual' ? 'text' : 'visual' })}
-            aria-pressed={mode === 'text'}
-            className={mode === 'text' ? 'text-accent-ink' : undefined}
-          >
-            {mode === 'visual' ? <Code size={20} /> : <Eye size={20} />}
-          </IconButton>
+          <>
+            <IconButton
+              label={mode === 'visual' ? 'Escrever em texto puro (markdown)' : 'Escrever vendo como fica'}
+              // The editor keeps the focus (and the keyboard stays up).
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={toggleMode}
+              aria-pressed={mode === 'text'}
+              className={mode === 'text' ? 'text-accent-ink lg:hidden' : 'lg:hidden'}
+            >
+              {mode === 'visual' ? <Code size={20} /> : <Eye size={20} />}
+            </IconButton>
+            {/* The computer has room to say it in words. */}
+            <Button
+              size="sm"
+              variant="ghost"
+              className="mr-1 hidden border border-line text-ink lg:inline-flex"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={toggleMode}
+              title={mode === 'visual' ? 'Escrever em markdown, com os sinais à vista' : 'Escrever vendo como fica'}
+            >
+              {mode === 'visual' ? <Code size={16} /> : <Eye size={16} />}
+              {mode === 'visual' ? 'Texto puro' : 'Visual'}
+            </Button>
+          </>
         )}
         <ShareButton note={{ ...note, title, body }} media={media ?? []} />
         <IconButton label={note.template ? 'Deixar de ser modelo' : 'Usar como modelo'} onClick={() => void toggleTemplate()} aria-pressed={Boolean(note.template)} className={note.template ? 'text-accent-ink' : undefined}>
@@ -303,7 +326,7 @@ function NoteView({ note }: { note: Note }) {
         )}
       </header>
 
-      <div className="px-4">
+      <div className="px-4 lg:px-0 lg:pb-6">
         {note.trashedAt && (
           <div className="mt-2 flex items-center gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm">
             <Trash2 size={16} className="shrink-0 text-muted" />
@@ -314,41 +337,44 @@ function NoteView({ note }: { note: Note }) {
           </div>
         )}
         {note.template && <p className="mt-2 text-xs text-muted">Modelo. Em uma nota nova, {'{{data}}'} vira a data do dia, {'{{hora}}'} a hora e {'{{dia}}'} o dia da semana.</p>}
-        <input
-          id="note-title"
-          value={title}
-          onChange={(event) => {
-            setTitle(event.target.value)
-            void patch(db.notes, note.id, { title: event.target.value })
-          }}
-          onFocus={() => (titleAtFocus.current = title)}
-          onBlur={saveTitle}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              startEditing()
-            }
-          }}
-          placeholder="Título"
-          aria-label="Título"
-          maxLength={200}
-          className="mt-1 w-full bg-transparent text-2xl font-semibold outline-none placeholder:text-muted"
-        />
-
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
-          <button type="button" onClick={() => setSheet('book')} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-ink-2 hover:bg-surface-2">
-            {book ? <BookSpine color={book.color} className="h-3.5" /> : <BookOpen size={14} />}
-            {book ? book.name : 'Sem livro'}
-          </button>
-          {note.tags.map((t) => (
-            <TagChip key={t} tag={t} onClick={() => navigate(`/?tag=${encodeURIComponent(t)}`)} />
-          ))}
-          <button type="button" onClick={() => setSheet('tags')} className="inline-flex h-8 items-center gap-1 rounded-full px-2 text-ink-2 hover:bg-surface-2">
-            <Tag size={14} /> {note.tags.length > 0 ? 'Tags' : 'Pôr tags'}
-          </button>
-        </div>
-
-        <div className="paper g-line mt-4 -mx-4 px-4 py-1">
+        {/* The page: what the note is filed under, its title and its text, each on the paper's rows. */}
+        <div className="paper -mx-4 mt-1 rounded-none lg:mx-0 lg:mt-0 lg:rounded-[4px_12px_12px_4px]">
+          <div className="scroll-fade-x flex h-[calc(var(--g)*2)] items-end gap-1.5 overflow-x-auto pb-2 font-sans text-[13px] whitespace-nowrap">
+            <button type="button" onClick={() => setSheet('book')} className="inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 text-ink-2 transition hover:text-ink">
+              {book ? <BookSpine color={book.color} className="h-3" /> : <BookOpen size={13} />}
+              {book ? book.name : 'Sem livro'}
+            </button>
+            {note.tags.map((t) => (
+              <button key={t} type="button" onClick={() => navigate(`/?tag=${encodeURIComponent(t)}`)} className="inline-flex h-[26px] shrink-0 items-center rounded-full bg-paper px-1.5 font-medium text-accent-ink hover:underline">
+                #{t}
+              </button>
+            ))}
+            <button type="button" onClick={() => setSheet('tags')} className="inline-flex h-[26px] shrink-0 items-center gap-1 rounded-full bg-paper px-1.5 text-ink-2 transition hover:text-ink">
+              <Tag size={13} /> {note.tags.length > 0 ? 'Tags' : 'Pôr tags'}
+            </button>
+            <span className="min-w-2 flex-1" />
+            <span className="hidden shrink-0 bg-paper px-1 text-ink-2 lg:inline">{edited}</span>
+          </div>
+          <input
+            id="note-title"
+            value={title}
+            onChange={(event) => {
+              setTitle(event.target.value)
+              void patch(db.notes, note.id, { title: event.target.value })
+            }}
+            onFocus={() => (titleAtFocus.current = title)}
+            onBlur={saveTitle}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                startEditing()
+              }
+            }}
+            placeholder="Título"
+            aria-label="Título"
+            maxLength={200}
+            className="paper-title bg-transparent text-ink outline-none placeholder:text-muted"
+          />
           {editing ? (
             <Editor
               value={body}
@@ -408,7 +434,11 @@ function NoteView({ note }: { note: Note }) {
         <p className="mt-6 text-xs text-muted">Criada em {created}</p>
       </div>
 
-      <nav aria-label="Ferramentas da nota" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+      {/* On the phone, a bar at the bottom of the screen; on the computer, at the bottom of the note's column. */}
+      <nav
+        aria-label="Ferramentas da nota"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:sticky lg:inset-x-auto lg:bottom-4 lg:mt-auto lg:overflow-hidden lg:rounded-xl lg:border lg:pb-0 lg:shadow-lg lg:shadow-black/30"
+      >
         {editing ? (
           <>
             <FormatBar run={run} inTable={cursor.inTable} />
@@ -632,7 +662,7 @@ function TagSheet({ note, notes, onClose }: { note: Note; notes: Note[]; onClose
               type="button"
               aria-label={`Tirar a tag ${t}`}
               onClick={() => void patch(db.notes, note.id, { tags: note.tags.filter((other) => other !== t) })}
-              className="inline-flex h-8 items-center gap-1 rounded-full bg-accent px-3 text-sm font-medium text-white"
+              className="inline-flex h-8 items-center gap-1 rounded-full bg-accent px-3 text-sm font-medium text-on-accent"
             >
               #{t} <X size={14} />
             </button>

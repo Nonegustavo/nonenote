@@ -45,3 +45,11 @@ export function dayTime(key: DayKey, time: string): number {
   date.setHours(hours || 0, minutes || 0, 0, 0)
   return date.getTime()
 }
+
+/** When a note was last changed, for the lists: "hoje", "ontem", "13/12", or "13/12/25" in another year. */
+export function listDay(time: number, today: DayKey): string {
+  const key = dayKey(time)
+  if (key === today) return 'hoje'
+  if (key === shiftDay(today, -1)) return 'ontem'
+  return format(time, key.slice(0, 4) === today.slice(0, 4) ? 'dd/MM' : 'dd/MM/yy')
+}

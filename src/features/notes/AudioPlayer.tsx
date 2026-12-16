@@ -32,7 +32,7 @@ export function AudioPlayer({ media }: { media: Media }) {
           onClick={toggle}
           disabled={!url}
           aria-label={playing ? 'Pausar' : 'Ouvir'}
-          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-white disabled:opacity-50"
+          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent disabled:opacity-50"
         >
           {!url ? <LoaderCircle size={14} className="animate-spin" /> : playing ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
         </button>

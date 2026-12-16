@@ -63,12 +63,12 @@ function BlockView({
     case 'blank':
       return <div className="g-line" />
     case 'heading':
-      return <div className={cx('g-line font-semibold', block.level === 1 ? 'text-xl' : block.level === 2 ? 'text-lg' : 'text-base text-ink-2')}>{parts(block.parts)}</div>
+      return <div className={cx('g-line font-semibold', block.level === 1 ? 'text-[1.4em]' : block.level === 2 ? 'text-[1.2em]' : 'text-ink-2')}>{parts(block.parts)}</div>
     case 'bullet':
       return (
         <div className="g-line flex" style={indent(block.indent)}>
-          <span className="g-cell flex items-center justify-center" aria-hidden>
-            <span className="size-1.5 rounded-full bg-ink" />
+          <span className="g-cell flex items-center justify-center pb-0.5" aria-hidden>
+            <span className="size-1.5 rounded-full bg-ink-2" />
           </span>
           <span className="min-w-0 flex-1">{parts(block.parts)}</span>
         </div>
@@ -76,7 +76,7 @@ function BlockView({
     case 'numbered':
       return (
         <div className="g-line flex" style={indent(block.indent)}>
-          <span className="g-cell text-center text-sm text-ink-2 tabular-nums">{block.number}.</span>
+          <span className="g-cell text-center text-ink-2 tabular-nums">{block.number}.</span>
           <span className="min-w-0 flex-1">{parts(block.parts)}</span>
         </div>
       )
@@ -89,13 +89,13 @@ function BlockView({
             aria-checked={block.checked}
             aria-label={block.checked ? 'Desmarcar' : 'Marcar'}
             onClick={() => onToggle(block.line)}
-            className="g-cell flex items-center justify-center"
+            className="g-cell flex items-center justify-center pb-1.5"
           >
-            <span className={cx('flex size-4.5 items-center justify-center rounded-[5px] border-2 transition', block.checked ? 'border-accent bg-accent text-white' : 'border-baseline')}>
+            <span className={cx('flex size-4 items-center justify-center rounded-[4px] border-2 border-accent transition', block.checked ? 'bg-accent text-on-accent' : 'bg-transparent')}>
               {block.checked && <Check size={12} strokeWidth={3} />}
             </span>
           </button>
-          <span className={cx('min-w-0 flex-1', block.checked && 'text-muted line-through')}>{parts(block.parts)}</span>
+          <span className={cx('min-w-0 flex-1', block.checked && 'text-ink-2 line-through decoration-ink-2/70')}>{parts(block.parts)}</span>
         </div>
       )
     case 'quote':
@@ -108,14 +108,14 @@ function BlockView({
       )
     case 'code':
       return (
-        <pre className="overflow-x-auto rounded-md bg-surface-2 px-2 font-mono text-sm">
+        <pre className="overflow-x-auto rounded-md bg-plane px-2 font-mono text-sm">
           {block.lines.length === 0 ? <div className="g-line" /> : block.lines.map((line, index) => <div key={index} className="g-line whitespace-pre">{line || ' '}</div>)}
         </pre>
       )
     case 'table':
       return (
         <div className="overflow-x-auto">
-          <table className="min-w-full border-separate border-spacing-0 text-sm">
+          <table className="min-w-full border-separate border-spacing-0 font-sans text-sm">
             <thead>
               <tr>
                 {block.head.map((cell, column) => (
@@ -155,7 +155,7 @@ function Parts({ parts, notes, onMissingLink }: { parts: Inline[]; notes: Note[]
             return <Fragment key={index}>{part.text}</Fragment>
           case 'code':
             return (
-              <code key={index} className="rounded bg-surface-2 px-1 font-mono text-[0.9em]">
+              <code key={index} className="rounded bg-plane px-1 font-mono text-[0.85em]">
                 {part.text}
               </code>
             )
@@ -169,14 +169,14 @@ function Parts({ parts, notes, onMissingLink }: { parts: Inline[]; notes: Note[]
             return <mark key={index} className="rounded bg-[color-mix(in_oklab,var(--book-amber)_30%,transparent)] px-0.5 text-inherit"><Parts parts={part.parts} notes={notes} onMissingLink={onMissingLink} /></mark>
           case 'url':
             return (
-              <a key={index} href={part.url} target="_blank" rel="noreferrer" className="text-accent-ink underline underline-offset-2">
+              <a key={index} href={part.url} target="_blank" rel="noreferrer" className="text-accent-ink underline underline-offset-3">
                 {part.label ?? part.url.replace(/^https?:\/\/(www\.)?/, '')}
               </a>
             )
           case 'link': {
             const target = noteByTitle(notes, part.title)
             return target ? (
-              <Link key={index} to={`/nota/${target.id}`} className="rounded bg-[color-mix(in_oklab,var(--accent)_12%,transparent)] px-1 font-medium text-accent-ink">
+              <Link key={index} to={`/nota/${target.id}`} className="text-accent-ink underline decoration-accent/40 underline-offset-3 hover:decoration-accent">
                 {part.title}
               </Link>
             ) : (
@@ -185,7 +185,7 @@ function Parts({ parts, notes, onMissingLink }: { parts: Inline[]; notes: Note[]
                 type="button"
                 onClick={() => onMissingLink(part.title)}
                 title="Criar esta nota"
-                className="rounded border border-dashed border-baseline px-1 text-ink-2"
+                className="text-ink-2 underline decoration-baseline decoration-dashed underline-offset-3 hover:text-ink"
               >
                 {part.title}
               </button>

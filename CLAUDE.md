@@ -22,7 +22,13 @@ App de notas pessoal de um usuário só, em português do Brasil, irmão do None
 - **Texto:** markdown, lido por `src/features/notes/markdown.ts` (com testes) para a leitura (`Body.tsx`) e editado no CodeMirror 6 (`Editor.tsx`) em dois modos, guardados em `settings.editorMode`: `visual` (padrão, `livePreview.tsx` e `preview.ts`: os sinais somem fora da linha do cursor, listas com ponto, caixas de marcar clicáveis, tabelas e anexos desenhados) e `text` (o markdown com os sinais à vista). Os botões da barra são comandos em `commands.ts`. Um anexo no texto é uma linha `![](media:<id>)`.
 - **Gravações:** `media.kind` `audio`, com `duration` e `transcript`, pelo mesmo caminho dos arquivos das imagens. No Android, `RecorderPlugin.kt` é o único dono do microfone e passa o som ao reconhecedor de fala por um pipe (Android 13+).
 - **Modelos, nota do dia, lixeira:** `note.template`, `note.daily` (id fixo `dia-AAAA-MM-DD`, ver `docs/nonetask-nota-do-dia.md`) e `note.trashedAt` (some de vez depois de 30 dias, `purgeTrash`).
-- **Grade da página:** cada linha do texto tem a altura de um quadrado da pauta (`--g`, `src/index.css`).
+- **Grade da página:** a nota é papel pautado (`.paper`, `src/index.css`): cada linha do texto tem a altura de uma linha da pauta (`--g`), com a régua logo abaixo da linha de base (`--rule-at`) e a margem azul à esquerda.
+
+## Visual
+
+- Identidade "Folhas 2" da família None: tema grafite escuro (só escuro), destaque azul `#72A7F2` com texto escuro (`--on-accent`) sobre ele, Inter no app e Newsreader nos títulos e no texto das notas, as duas servidas pelo próprio app (`@fontsource-variable`).
+- No computador (`lg`, `useWide`): menu estreito à esquerda com a prancheta e os outros apps da família (`Layout.tsx`), e a lista de notas ao lado da nota aberta (`NotesShell.tsx`). No celular, a lista e a nota são telas separadas, como antes.
+- O ícone é a prancheta da família (`components/brand.tsx`, `public/`, e no Android o ícone adaptativo em `res/drawable*/ic_launcher_*.xml` com os PNGs antigos em `res/mipmap-*`).
 
 ## Servidor (Supabase)
 

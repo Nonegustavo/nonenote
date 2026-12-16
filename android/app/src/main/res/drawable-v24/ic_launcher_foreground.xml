@@ -1,17 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A page of notes with a folded corner, as in public/icon.svg (512 units), scaled into the 66 dp circle that every launcher mask keeps. -->
+<!-- NoneNote's clipboard (the None family's icon) in the page's graphite, on the app's blue (ic_launcher_background). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- The clipboard on 24 units (public/icon.svg), 48 dp wide in the middle: inside the 66 dp circle every launcher mask keeps. -->
     <group
-        android:scaleX="0.1667"
-        android:scaleY="0.1667"
-        android:translateX="11.33"
-        android:translateY="11.33">
-        <path android:fillColor="#00000000" android:pathData="M176,112H300L356,168V380A20,20 0 0 1 336,400H176A20,20 0 0 1 156,380V132A20,20 0 0 1 176,112Z" android:strokeWidth="28" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeColor="#FFFFFFFF" />
-        <path android:fillColor="#00000000" android:pathData="M300,112V156A12,12 0 0 0 312,168H356" android:strokeWidth="28" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeColor="#FFFFFFFF" />
-        <path android:fillColor="#00000000" android:pathData="M204,232H308M204,288H308M204,344H268" android:strokeWidth="26" android:strokeLineCap="round" android:strokeColor="#FFFFFFFF" />
+        android:scaleX="2"
+        android:scaleY="2"
+        android:translateX="30"
+        android:translateY="30">
+        <!-- The board, with the gap around the clip and the three ruled lines cut out of it. -->
+        <path
+            android:fillColor="#FF15161A"
+            android:fillType="evenOdd"
+            android:pathData="M6.4,3.4H17.6A2.8,2.8 0,0 1,20.4 6.2V19.8A2.8,2.8 0,0 1,17.6 22.6H6.4A2.8,2.8 0,0 1,3.6 19.8V6.2A2.8,2.8 0,0 1,6.4 3.4ZM6.9,3.4H17.1V4.2A2.3,2.3 0,0 1,14.8 6.5H9.2A2.3,2.3 0,0 1,6.9 4.2ZM7.4,9.25H16.6A0.55,0.55 0,0 1,16.6 10.35H7.4A0.55,0.55 0,0 1,7.4 9.25ZM7.4,13.45H16.6A0.55,0.55 0,0 1,16.6 14.55H7.4A0.55,0.55 0,0 1,7.4 13.45ZM7.4,17.65H16.6A0.55,0.55 0,0 1,16.6 18.75H7.4A0.55,0.55 0,0 1,7.4 17.65Z" />
+        <!-- The clip. -->
+        <path
+            android:fillColor="#FF15161A"
+            android:pathData="M9.2,1.2H14.8A1.6,1.6 0,0 1,16.4 2.8V4.2A1.6,1.6 0,0 1,14.8 5.8H9.2A1.6,1.6 0,0 1,7.6 4.2V2.8A1.6,1.6 0,0 1,9.2 1.2Z" />
     </group>
 </vector>

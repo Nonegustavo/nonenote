@@ -57,20 +57,31 @@ export default defineConfig(({ mode }) => ({
     VitePWA({
       disable: mode === 'android',
       registerType: 'autoUpdate',
-      pwaAssets: { image: 'public/icon.svg', preset: 'minimal-2023' },
+      // The icons are the family's clipboard, drawn ready in public/ (the tile, the full-bleed square
+      // for masks, the plain clipboard for the tab); index.html links the ones for the browser.
+      includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
         name: 'NoneNote',
         short_name: 'NoneNote',
         description: 'Notas com imagens, fotos, desenhos, tags, livros e links entre elas, ligadas ao NoneTask.',
         lang: 'pt-BR',
-        theme_color: '#b45309',
-        background_color: '#09090b',
+        theme_color: '#15161a',
+        background_color: '#15161a',
         display: 'standalone',
         start_url: '.',
         shortcuts: [{ name: 'Nova nota', url: './#/nova' }],
+        icons: [
+          { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'maskable-icon-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+          { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // The fonts too, for the app to look the same offline: only the Latin letters (the other alphabets'
+        // files, and the Latin extras, are left to the network, and Portuguese never asks for them).
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}', '**/*-latin-{wght,opsz}-*.woff2'],
       },
     }),
   ],
