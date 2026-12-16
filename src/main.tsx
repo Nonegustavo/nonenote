@@ -5,6 +5,9 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { bundleStarted, switchBundle } from './ota/boot'
 import { startSync } from './sync/controller'
+import { startCaretInView } from './lib/caretInView'
+import { startGridLines } from './lib/gridLines'
+import { watchKeyboard } from './lib/keyboard'
 // The family's fonts, served with the app (they work offline): Inter for the app, Newsreader (with its
 // optical sizes) for the notes.
 import '@fontsource-variable/inter'
@@ -18,6 +21,11 @@ async function boot() {
   if (await switchBundle().catch(() => false)) return
 
   startSync()
+  // The note's lines on the paper's rows, whatever text size the phone uses.
+  startGridLines()
+  // The line being written stays in sight when the keyboard comes up.
+  startCaretInView()
+  watchKeyboard()
   // All data lives in IndexedDB first; ask the browser not to evict it under storage pressure.
   void navigator.storage?.persist?.()
 

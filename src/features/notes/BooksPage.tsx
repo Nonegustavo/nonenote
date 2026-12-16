@@ -105,7 +105,11 @@ export function BookSheet({ book, onClose, onDelete, onCreated }: { book?: Book;
     const trimmed = name.trim()
     if (!trimmed) return
     if (book) await patch(db.books, book.id, { name: trimmed, color })
-    else onCreated?.(await createBook(trimmed, color))
+    else {
+      // Made first, then handed on: `onCreated?.(await createBook(…))` would skip making it when no one asks.
+      const created = await createBook(trimmed, color)
+      onCreated?.(created)
+    }
     onClose()
   }
   return (

@@ -49,9 +49,10 @@ describe('previewLine', () => {
     expect(previewLine('- [ ]').prefix?.draw).toBe('check')
   })
 
-  it('keeps the number of a numbered item', () => {
-    expect(previewLine('1. primeiro').prefix).toBeUndefined()
-    expect(previewLine('    2. segundo').prefix).toEqual({ from: 0, to: 4, draw: 'none' })
+  it('draws the number of a numbered item in its own square', () => {
+    expect(previewLine('1. primeiro').prefix).toEqual({ from: 0, to: 3, draw: 'number', label: '1.' })
+    expect(previewLine('    2) segundo').prefix).toEqual({ from: 0, to: 7, draw: 'number', label: '2.' })
+    expect(previewLine('    2) segundo').indent).toBe(2)
   })
 
   it('knows quotes, lines and pictures', () => {

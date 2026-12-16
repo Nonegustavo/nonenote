@@ -22,8 +22,8 @@ export function Body({
   notes: Note[]
   onToggle: (line: number) => void
   onMissingLink: (title: string) => void
-  /** A tap on the text that isn't on a link or a box: back to writing. */
-  onEdit: () => void
+  /** A tap on the text that isn't on a link or a box: back to writing, with the cursor where it was tapped. */
+  onEdit: (at: { x: number; y: number }) => void
   /** A picture, drawing or recording placed in the text (![](media:<id>)). */
   renderMedia?: (id: string) => ReactNode
 }) {
@@ -32,7 +32,7 @@ export function Body({
   while (blocks.length > 0 && blocks.at(-1)?.kind === 'blank') blocks.pop()
   const editOnTap = (event: MouseEvent) => {
     if ((event.target as HTMLElement).closest('a,button,audio,[data-media]')) return
-    onEdit()
+    onEdit({ x: event.clientX, y: event.clientY })
   }
   return (
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the keyboard edits by the Editar button

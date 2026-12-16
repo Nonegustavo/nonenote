@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { Keyboard } from '@capacitor/keyboard'
+import { setKeyboardInset } from './caretInView'
 import { isAndroidApp } from './platform'
 
 /**
@@ -23,4 +24,11 @@ export function primeKeyboard(): void {
 /** Asks the Android app to show the keyboard (from the APK with the keyboard plugin); nothing elsewhere. */
 export function showKeyboard(): void {
   if (isAndroidApp() && Capacitor.isPluginAvailable('Keyboard')) void Keyboard.show().catch(() => undefined)
+}
+
+/** Tells the cursor-keeping (caretInView) how tall the keyboard is, where the Android app can say. */
+export function watchKeyboard(): void {
+  if (!isAndroidApp() || !Capacitor.isPluginAvailable('Keyboard')) return
+  void Keyboard.addListener('keyboardDidShow', (info) => setKeyboardInset(info.keyboardHeight)).catch(() => undefined)
+  void Keyboard.addListener('keyboardDidHide', () => setKeyboardInset(0)).catch(() => undefined)
 }

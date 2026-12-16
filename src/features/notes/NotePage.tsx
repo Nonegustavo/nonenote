@@ -13,10 +13,12 @@ import {
   Link2,
   Pencil,
   PenLine,
+  Paperclip,
   Pin,
   PinOff,
   SendHorizontal,
   Tag,
+  TextCursorInput,
   Trash2,
   Undo2,
   X,
@@ -35,6 +37,7 @@ import type { Media, Note } from '../../db/types'
 import { formatDay, formatTime, listDay, shiftDay } from '../../lib/dates'
 import { useToday } from '../../lib/useToday'
 import { isAndroidApp } from '../../lib/platform'
+import { primeKeyboard } from '../../lib/keyboard'
 import { useSyncState } from '../../sync/controller'
 import { supabase } from '../../sync/supabase'
 import { SendToTaskSheet } from '../task/SendToTaskSheet'
@@ -47,7 +50,8 @@ import { Editor, type CursorInfo, type EditorHandle } from './Editor'
 import { FormatBar } from './FormatBar'
 import { shrinkPicture } from './image'
 import { backlinks, linksIn, noteByTitle, normalizeTag, shownTitle, tagCounts, toggleCheck, withTags } from './logic'
-import { mediaIn, mediaRef, withoutMedia } from './markdown'
+import { MEDIA_LINE, mediaIn, mediaRef, withoutMedia } from './markdown'
+import { takeOutLine } from './livePreview'
 import { MediaBlock } from './MediaBlock'
 import { BookSpine, MediaThumb, TagChip, Tool } from './parts'
 import { addPicture, createNote, deleteMedia, deleteNote, isEmptyNote, moveToTrash, relinkRenamed, restoreFromTrash, restoreMedia, saveDrawing } from './store'
@@ -100,6 +104,9 @@ function NoteView({ note }: { note: Note }) {
   const [viewing, setViewing] = useState<Media>()
   const [drawing, setDrawing] = useState<Media | 'new'>()
   const [adding, setAdding] = useState(0)
+  const [attaching, setAttaching] = useState(false)
+  // Where a new picture, drawing or recording goes: into the text, or only among the attachments.
+  const addTo = useRef<'text' | 'outside'>('text')
   const editor = useRef<EditorHandle>(null)
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
@@ -167,9 +174,9 @@ function NoteView({ note }: { note: Note }) {
     })
   }, [body, all, note.id])
   const incoming = useMemo(() => backlinks(all, { id: note.id, title }), [all, note.id, title])
-  // Pictures and drawings placed in the text show there; the others, under it.
+  // Every picture, drawing and recording shows under the text too; the ones placed in it are marked.
   const placed = useMemo(() => new Set(mediaIn(body)), [body])
-  const loose = (media ?? []).filter((item) => !placed.has(item.id))
+  const attachments = media ?? []
 
   const openLinked = async (linkTitle: string) => {
     flushBody()
@@ -177,10 +184,20 @@ function NoteView({ note }: { note: Note }) {
     navigate(`/nota/${created.id}`)
   }
 
-  /** Writing again, with the cursor where it was (or at the end). */
-  const startEditing = () => {
+  /**
+   * Writing again: with the cursor where the text was tapped, or at the end (the Editar button). The
+   * keyboard comes up in the tap itself (primeKeyboard), and the editor takes it once it shows.
+   */
+  const startEditing = (at?: { x: number; y: number }, where: 'end' | 'keep' = 'end') => {
+    if (!editor.current?.view()) primeKeyboard()
     setEditing(true)
-    requestAnimationFrame(() => editor.current?.focus())
+    // Twice: the editor is drawn in the next frame, and measured in the one after.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (at) editor.current?.focusAt(at)
+        else editor.current?.focus(where)
+      }),
+    )
   }
 
   /** Runs a change of the bar of marks (or a placed picture) on the text, opening the editor first when needed. */
@@ -208,6 +225,31 @@ function NoteView({ note }: { note: Note }) {
     }
   }
 
+  /** Takes a picture, drawing or recording out of the text; it stays among the attachments. */
+  const unplace = (id: string) => {
+    const view = editor.current?.view()
+    if (!view) {
+      changeBody(withoutMedia(bodyNow.current, id))
+      return
+    }
+    // From the last line up, so each removal leaves the lines above where they were.
+    for (let number = view.state.doc.lines; number >= 1; number--) {
+      if (MEDIA_LINE.exec(view.state.doc.line(number).text)?.[1] === id) view.dispatch(takeOutLine(view.state, number))
+    }
+  }
+
+  /** A new attachment goes into the text, or stays only under it when added from the attachments. */
+  const added = (id: string) => {
+    if (addTo.current === 'text') place(id)
+  }
+
+  /** Opens the camera, the gallery or the drawing, for the text or only for the attachments. */
+  const pick = (to: 'text' | 'outside', what: 'camera' | 'gallery' | 'drawing') => {
+    addTo.current = to
+    if (what === 'drawing') setDrawing('new')
+    else (what === 'camera' ? camera : gallery).current?.click()
+  }
+
   const addFiles = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = [...(event.target.files ?? [])]
     event.target.value = ''
@@ -216,8 +258,8 @@ function NoteView({ note }: { note: Note }) {
     let failed = 0
     for (const file of files) {
       try {
-        const added = await addPicture(note.id, await shrinkPicture(file))
-        place(added.id)
+        const picture = await addPicture(note.id, await shrinkPicture(file))
+        added(picture.id)
       } catch {
         failed++
       } finally {
@@ -372,7 +414,7 @@ function NoteView({ note }: { note: Note }) {
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault()
-                startEditing()
+                startEditing(undefined, 'keep')
               }
             }}
             placeholder="Título"
@@ -400,32 +442,77 @@ function NoteView({ note }: { note: Note }) {
               notes={all}
               onToggle={(line) => changeBody(toggleCheck(body, line, settings.checkedToBottom !== false))}
               onMissingLink={(linkTitle) => void openLinked(linkTitle)}
-              onEdit={startEditing}
+              onEdit={(at) => startEditing(at)}
               renderMedia={(id) => <MediaBlock id={id} onOpen={setViewing} />}
             />
           )}
         </div>
 
-        {(loose.length > 0 || adding > 0) && (
-          <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="Anexos">
-            {loose.map((item) =>
-              item.kind === 'audio' ? (
-                <li key={item.id} className="col-span-3 sm:col-span-4">
-                  <MediaBlock id={item.id} />
-                </li>
-              ) : (
-                <li key={item.id}>
-                  <button type="button" onClick={() => setViewing(item)} aria-label={item.kind === 'drawing' ? 'Abrir desenho' : 'Abrir imagem'} className="block aspect-square w-full overflow-hidden rounded-xl border border-line">
-                    <MediaThumb media={item} className="size-full" />
-                  </button>
-                </li>
-              ),
-            )}
-            {Array.from({ length: adding }, (_, index) => (
-              <li key={`adding-${index}`} className="aspect-square animate-pulse rounded-xl bg-surface-2" aria-label="Preparando imagem" />
-            ))}
-          </ul>
-        )}
+        <section className="mt-4" aria-label="Anexos">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold tracking-wide text-muted uppercase">{attachments.length > 0 ? 'Anexos' : ''}</h2>
+            <button
+              type="button"
+              onClick={() => setAttaching((open) => !open)}
+              aria-expanded={attaching}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-sm text-ink-2 hover:bg-surface-2"
+            >
+              {attaching ? <X size={15} /> : <Paperclip size={15} />} {attaching ? 'Fechar' : 'Anexar'}
+            </button>
+          </div>
+          {attaching && (
+            // These keep the new attachment out of the text; Pôr no texto puts it there later.
+            <div className="mt-2 flex items-center justify-around rounded-xl border border-line bg-surface py-1" aria-label="Anexar fora do texto">
+              <Tool label="Foto" onClick={() => pick('outside', 'camera')}>
+                <Camera size={22} />
+              </Tool>
+              <Tool label="Imagem" onClick={() => pick('outside', 'gallery')}>
+                <ImagePlus size={22} />
+              </Tool>
+              <Tool label="Desenho" onClick={() => pick('outside', 'drawing')}>
+                <PenLine size={22} />
+              </Tool>
+              <RecordTool noteId={note.id} onRecorded={() => undefined} />
+            </div>
+          )}
+          {(attachments.length > 0 || adding > 0) && (
+            <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {attachments.map((item) =>
+                item.kind === 'audio' ? (
+                  <li key={item.id} className="col-span-3 sm:col-span-4">
+                    <MediaBlock id={item.id} />
+                    <div className="mt-1 flex items-center gap-1">
+                      {placed.has(item.id) && <InText />}
+                      <span className="flex-1" />
+                      {placed.has(item.id) ? (
+                        <IconButton label="Tirar do texto" onClick={() => unplace(item.id)}>
+                          <TextCursorInput size={18} className="opacity-50" />
+                        </IconButton>
+                      ) : (
+                        <IconButton label="Pôr no texto" onClick={() => place(item.id)}>
+                          <TextCursorInput size={18} />
+                        </IconButton>
+                      )}
+                      <IconButton label="Apagar gravação" onClick={() => void removeMedia(item)}>
+                        <Trash2 size={18} />
+                      </IconButton>
+                    </div>
+                  </li>
+                ) : (
+                  <li key={item.id} className="relative">
+                    <button type="button" onClick={() => setViewing(item)} aria-label={item.kind === 'drawing' ? 'Abrir desenho' : 'Abrir imagem'} className="block aspect-square w-full overflow-hidden rounded-xl border border-line">
+                      <MediaThumb media={item} className="size-full" />
+                    </button>
+                    {placed.has(item.id) && <InText className="absolute bottom-1 left-1" />}
+                  </li>
+                ),
+              )}
+              {Array.from({ length: adding }, (_, index) => (
+                <li key={`adding-${index}`} className="aspect-square animate-pulse rounded-xl bg-surface-2" aria-label="Preparando imagem" />
+              ))}
+            </ul>
+          )}
+        </section>
 
         {(outgoing.length > 0 || incoming.length > 0) && (
           <div className="mt-6 space-y-4">
@@ -448,13 +535,13 @@ function NoteView({ note }: { note: Note }) {
           <>
             <FormatBar run={run} inTable={cursor.inTable} />
             <div className="mx-auto flex max-w-3xl items-center justify-around px-2 py-1.5">
-              <Tool label="Foto" onClick={() => camera.current?.click()}>
+              <Tool label="Foto" onClick={() => pick('text', 'camera')}>
                 <Camera size={22} />
               </Tool>
-              <Tool label="Imagem" onClick={() => gallery.current?.click()}>
+              <Tool label="Imagem" onClick={() => pick('text', 'gallery')}>
                 <ImagePlus size={22} />
               </Tool>
-              <Tool label="Desenho" onClick={() => setDrawing('new')}>
+              <Tool label="Desenho" onClick={() => pick('text', 'drawing')}>
                 <PenLine size={22} />
               </Tool>
               <RecordTool noteId={note.id} onRecorded={place} />
@@ -472,7 +559,7 @@ function NoteView({ note }: { note: Note }) {
           </>
         ) : (
           <div className="mx-auto flex max-w-3xl items-center gap-2 px-3 py-2">
-            <Button variant="primary" className="flex-1" onClick={startEditing}>
+            <Button variant="primary" className="flex-1" onClick={() => startEditing()}>
               <Pencil size={18} /> Editar
             </Button>
             <Tool
@@ -529,15 +616,13 @@ function NoteView({ note }: { note: Note }) {
           onClose={() => setViewing(undefined)}
           onDelete={() => void removeMedia(viewing)}
           onEdit={viewing.kind === 'drawing' ? () => setDrawing(viewing) : undefined}
-          onPlace={
-            placed.has(viewing.id)
-              ? undefined
-              : () => {
-                  const id = viewing.id
-                  setViewing(undefined)
-                  place(id)
-                }
-          }
+          inText={placed.has(viewing.id)}
+          onPlace={() => {
+            const id = viewing.id
+            setViewing(undefined)
+            place(id)
+          }}
+          onUnplace={() => unplace(viewing.id)}
         />
       )}
       {drawing && (
@@ -550,13 +635,18 @@ function NoteView({ note }: { note: Note }) {
             setViewing(undefined)
             if (strokes.length === 0 && !editingId) return
             void saveDrawing(note.id, strokes, background, editingId).then((saved) => {
-              if (saved && !editingId) place(saved.id)
+              if (saved && !editingId) added(saved.id)
             })
           }}
         />
       )}
     </div>
   )
+}
+
+/** The mark on an attachment that is also in the text. */
+function InText({ className = '' }: { className?: string }) {
+  return <span className={`rounded-full bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-ink-2 ${className}`}>no texto</span>
 }
 
 function LinkList({ title, notes }: { title: string; notes: Note[] }) {

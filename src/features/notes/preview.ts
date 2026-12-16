@@ -1,7 +1,7 @@
 /**
  * What the editor's visual mode hides or draws on each line, so the text being written looks like the
  * note as it reads (Body.tsx): the # of a heading, the ** of bold, the - of a list (drawn as a dot) and
- * the [ ] of a checklist (drawn as a box) go out of view. The line with the cursor shows its marks again.
+ * the [ ] of a checklist (drawn as a box) go out of view, on the line with the cursor too.
  * Positions are counted from the start of the line.
  */
 import { INLINE, MEDIA_LINE, startsTable, tableAt } from './markdown'
@@ -9,7 +9,7 @@ import { INLINE, MEDIA_LINE, startsTable, tableAt } from './markdown'
 export type Range = [from: number, to: number]
 
 /** What stands at the start of a line in place of its marks. */
-export type Prefix = { from: number; to: number; draw: 'none' | 'bullet' | 'check' | 'checked' }
+export type Prefix = { from: number; to: number; draw: 'none' | 'bullet' | 'check' | 'checked' | 'number'; label?: string }
 
 export type LineKind = 'text' | 'heading' | 'quote' | 'bullet' | 'check' | 'numbered' | 'rule' | 'fence' | 'code' | 'table' | 'media'
 
@@ -97,11 +97,10 @@ export function previewLine(line: string): LinePreview {
   }
   const bullet = /^(\s*)[-*+]\s+/.exec(line)
   if (bullet) return withInline(line, { kind: 'bullet', indent: indentOf(bullet[1]), prefix: { from: 0, to: bullet[0].length, draw: 'bullet' }, hidden: [] })
-  const numbered = /^(\s*)\d+[.)]\s/.exec(line)
+  const numbered = /^(\s*)(\d+)[.)]\s+/.exec(line)
   if (numbered) {
-    // The number stays (it is the item's mark); only the spaces before it become the step in.
-    const spaces = numbered[1].length
-    return withInline(line, { kind: 'numbered', indent: indentOf(numbered[1]), prefix: spaces ? { from: 0, to: spaces, draw: 'none' } : undefined, hidden: [] })
+    // The number is drawn in the row's first square, as the page shows it ("2."), and the text after it.
+    return withInline(line, { kind: 'numbered', indent: indentOf(numbered[1]), prefix: { from: 0, to: numbered[0].length, draw: 'number', label: `${numbered[2]}.` }, hidden: [] })
   }
   return withInline(line, { kind: 'text', indent: 0, hidden: [] })
 }

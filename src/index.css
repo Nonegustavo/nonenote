@@ -328,7 +328,8 @@ body {
 /* One line of the page: a row of the paper, as tall as the text's line, and wrapped text keeps to the rows. */
 .g-line {
   min-height: var(--g);
-  line-height: var(--g);
+  /* --line-fix undoes what the phone's text size does to a line height (src/lib/gridLines.ts). */
+  line-height: calc(var(--g) * var(--line-fix, 1));
 }
 .g-cell {
   width: var(--g);

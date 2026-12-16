@@ -2,7 +2,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { EditorSelection, EditorState, RangeSetBuilder, type Extension } from '@codemirror/state'
-import { Decoration, EditorView, MatchDecorator, ViewPlugin, keymap, placeholder, type DecorationSet, type ViewUpdate } from '@codemirror/view'
+import { Decoration, EditorView, MatchDecorator, ViewPlugin, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { FilePlus2, Link2 } from 'lucide-react'
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
@@ -14,6 +14,8 @@ import { showKeyboard } from '../../lib/keyboard'
 /** What the note's page can ask of the editor: focus it, and reach the editor to change the text. */
 export interface EditorHandle {
   focus: (where?: 'end' | 'keep') => void
+  /** The cursor at that point of the screen (where the text was tapped), or at the end when none is under it. */
+  focusAt: (at: { x: number; y: number }) => void
   view: () => EditorView | null
 }
 
@@ -96,7 +98,12 @@ export function Editor({
           markdown({ base: markdownLanguage }),
           syntaxHighlighting(noteHighlight),
           EditorView.lineWrapping,
-          placeholder('Escreva aqui. # faz um título, **negrito**, - [ ] uma caixa de marcar e [[ liga outra nota.'),
+          // Typing at the bottom keeps the line above the bar of tools (and the header at the top).
+          EditorView.scrollMargins.of(() => {
+            const bar = document.querySelector('nav[aria-label="Ferramentas da nota"]')?.getBoundingClientRect()
+            const header = document.querySelector('header.sticky')?.getBoundingClientRect()
+            return { bottom: bar ? Math.max(0, window.innerHeight - bar.top) + 16 : 16, top: header ? Math.max(0, header.bottom) + 8 : 8 }
+          }),
           EditorView.contentAttributes.of({ 'aria-label': 'Texto da nota', autocapitalize: 'sentences', autocorrect: 'on', spellcheck: 'true' }),
           noteTheme,
           wikiLinks,
@@ -154,6 +161,15 @@ export function Editor({
       if (!view) return
       if (where === 'end') view.dispatch({ selection: EditorSelection.cursor(view.state.doc.length), scrollIntoView: true })
       view.focus()
+      showKeyboard()
+    },
+    focusAt: (at) => {
+      const view = viewRef.current
+      if (!view) return
+      const pos = view.posAtCoords(at) ?? view.posAtCoords(at, false)
+      view.dispatch({ selection: EditorSelection.cursor(pos ?? view.state.doc.length) })
+      view.focus()
+      showKeyboard()
     },
     view: () => viewRef.current,
   }))
@@ -225,10 +241,10 @@ const noteHighlight = HighlightStyle.define([
 const noteTheme = EditorView.theme({
   '&': { backgroundColor: 'transparent', fontSize: 'var(--note-size)' },
   '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': { fontFamily: 'inherit', lineHeight: 'var(--g)', overflow: 'visible' },
+  // --line-fix: the phone's text size scales a line height (src/lib/gridLines.ts); this keeps it a row.
+  '.cm-scroller': { fontFamily: 'inherit', lineHeight: 'calc(var(--g) * var(--line-fix, 1))', overflow: 'visible' },
   '.cm-content': { padding: '0', minHeight: 'calc(var(--g) * 4)', caretColor: 'var(--accent-ink)' },
-  '.cm-line': { padding: '0', lineHeight: 'var(--g)' },
-  '.cm-placeholder': { color: 'var(--muted)', fontStyle: 'italic' },
+  '.cm-line': { padding: '0', lineHeight: 'calc(var(--g) * var(--line-fix, 1))' },
   '.cm-cursor': { borderLeftColor: 'var(--accent-ink)', borderLeftWidth: '2px' },
   '.cm-wikilink': { color: 'var(--accent-ink)', fontWeight: '500' },
   '.cm-marked': { backgroundColor: 'color-mix(in oklab, var(--book-amber) 30%, transparent)', borderRadius: '3px' },
