@@ -39,7 +39,7 @@ function PhoneNotes() {
   )
 
   return (
-    <Page title="Notas" subtitle={filterName(filter, books)} mark={<FamilyIcon app="note" size={36} />} tone="notes" actions={actions}>
+    <Page title="Notas" subtitle={filterName(filter, books)} mark={<FamilyIcon app="note" size={36} />} tone="notes" actions={actions} fab>
       <NoteList filter={filter} onFilter={setFilter} />
 
       {choosing && <TemplateChooser onClose={() => setChoosing(false)} onShowAll={() => setFilter({ onlyTemplates: true })} />}
@@ -48,7 +48,7 @@ function PhoneNotes() {
         type="button"
         onClick={() => void add()}
         aria-label="Nova nota"
-        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-30 flex size-14 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-lg shadow-black/40 transition active:scale-95"
+        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-30 flex size-14 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-lg shadow-black/40 transition light:shadow-black/15 active:scale-95"
       >
         <Plus size={26} />
       </button>
@@ -62,7 +62,7 @@ function NoNoteOpen() {
   const [params] = useSearchParams()
   const add = useNewNote(filterFromParams(params))
   return (
-    <div className="paper flex min-h-[calc(var(--g)*12)] flex-col">
+    <div className="paper flex flex-1 flex-col">
       <div className="h-[calc(var(--g)*4)] shrink-0" />
       <p className="g-line text-ink-2">Escolha uma nota na lista, ou comece uma nova.</p>
       <div className="h-(--g) shrink-0" />

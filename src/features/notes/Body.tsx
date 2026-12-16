@@ -91,7 +91,7 @@ function BlockView({
             onClick={() => onToggle(block.line)}
             className="g-cell flex items-center justify-center pb-1.5"
           >
-            <span className={cx('flex size-4 items-center justify-center rounded-[4px] border-2 border-accent transition', block.checked ? 'bg-accent text-on-accent' : 'bg-transparent')}>
+            <span className={cx('flex size-4 items-center justify-center rounded-[4px] border-2 border-accent-ink transition', block.checked ? 'bg-accent text-on-accent' : 'bg-transparent')}>
               {block.checked && <Check size={12} strokeWidth={3} />}
             </span>
           </button>

@@ -30,6 +30,7 @@ export function Page({
   mark,
   tone,
   wide,
+  fab,
   children,
 }: {
   title: string
@@ -44,23 +45,28 @@ export function Page({
   tone?: Tone
   /** On a wide screen (the computer), room for two columns of cards: see Columns. The phone doesn't change. */
   wide?: boolean
+  /** A floating button sits above the phone's bar (the notes' +): the last line stops above it too. */
+  fab?: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
   // The screen eases in whole, once its data is there, instead of card by card.
   const shown = useReveal(ref)
+  // As tall as the screen and no taller: a short screen doesn't scroll, and a long one ends just above the
+  // phone's bar of sections (BOTTOM_ROOM), with nothing blank under it. What fills the rest takes flex-1.
   const page = (
     <div
       ref={ref}
       data-tone={tone}
       className={cx(
-        'mx-auto w-full max-w-3xl px-4 pt-[max(env(safe-area-inset-top),1rem)] pb-36 lg:px-8 lg:pt-8 lg:pb-12',
+        'mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 pt-[max(env(safe-area-inset-top),1rem)] lg:px-8 lg:pt-8 lg:pb-8',
+        fab ? BOTTOM_ROOM_FAB : BOTTOM_ROOM,
         wide && 'xl:max-w-6xl',
         shown ? 'animate-enter' : 'opacity-0',
       )}
     >
       {back && (
-        <Link to={back.to} className="mb-1 inline-flex items-center gap-0.5 text-sm text-ink-2 hover:text-ink">
+        <Link to={back.to} className="mb-1 inline-flex items-center gap-0.5 self-start text-sm text-ink-2 hover:text-ink">
           <ChevronLeft size={16} />
           {back.label}
         </Link>
@@ -75,11 +81,20 @@ export function Page({
         </div>
         {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
       </header>
-      <div className="space-y-4">{children}</div>
+      <div className="flex flex-1 flex-col space-y-4">{children}</div>
     </div>
   )
   return tone ? <ToneContext value={tone}>{page}</ToneContext> : page
 }
+
+/**
+ * The bottom of a screen on the phone: the bar of sections (Layout: its top line, 8 + 28 + 4 px of icon,
+ * an 11 px label on a 16.5 px line and 6 px under it, 63.5 px in all, so 4rem) and the safe area under it,
+ * plus a small gap (0.75rem) so the last line doesn't touch the bar. Whole class names, for Tailwind to see.
+ */
+export const BOTTOM_ROOM = 'pb-[calc(env(safe-area-inset-bottom)+4.75rem)]'
+/** The same, with room for the notes' floating + button above the bar (5rem up, 3.5rem tall). */
+export const BOTTOM_ROOM_FAB = 'pb-[calc(env(safe-area-inset-bottom)+9.25rem)]'
 
 /**
  * The classes of two columns side by side on a wide screen; below that, a plain run of cards. For a
@@ -153,7 +168,7 @@ const variants: Record<Variant, string> = {
   primary: 'bg-accent font-semibold text-on-accent hover:brightness-110',
   secondary: 'bg-surface-2 text-ink hover:bg-pill',
   ghost: 'text-ink-2 hover:bg-surface-2',
-  danger: 'bg-critical font-semibold text-on-accent hover:brightness-110',
+  danger: 'bg-critical font-semibold text-on-critical hover:brightness-110',
 }
 
 export function Button({
@@ -353,7 +368,7 @@ export function Segmented<T extends string>({
 
   return (
     <div ref={group} role="radiogroup" aria-label={label} className="relative inline-flex max-w-full rounded-xl bg-surface-2 p-1">
-      <span ref={pill} aria-hidden className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-lg bg-pill opacity-0 shadow-sm" />
+      <span ref={pill} aria-hidden className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-lg bg-pill opacity-0 shadow-sm light:bg-surface" />
       {options.map((option, index) => (
         <button
           key={option.value}
@@ -411,7 +426,7 @@ export function Switch({
     >
       <span
         className={cx(
-          'inline-block size-5 rounded-full bg-ink shadow transition-transform',
+          'inline-block size-5 rounded-full bg-thumb shadow transition-transform',
           checked ? 'translate-x-5.5' : 'translate-x-0.5',
         )}
       />

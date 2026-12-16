@@ -39,7 +39,8 @@ function WideNotes() {
   const where = activeId && note && !note.deleted ? [book?.name, shownTitle(note)].filter(Boolean).join(' › ') : filterName(filter, books)
 
   return (
-    <div className="mx-auto flex w-full max-w-[90rem] flex-col gap-5 px-10 pt-8">
+    // As tall as the window: the open note's page (or the empty one) fills the rest of it, down to a small gap.
+    <div className="mx-auto flex min-h-dvh w-full max-w-[90rem] flex-col gap-5 px-10 pt-8 pb-4">
       <header className="flex h-11 shrink-0 items-center justify-between gap-4">
         <div className="flex min-w-0 items-baseline gap-3.5">
           <span className="font-serif text-[26px] font-semibold">NoneNote</span>
@@ -57,14 +58,14 @@ function WideNotes() {
         </div>
       </header>
 
-      <div className="flex items-start gap-7">
+      <div className="flex flex-1 items-start gap-7">
         <aside aria-label="Notas" className="scroll-fade-y sticky top-0 flex max-h-dvh w-[290px] shrink-0 flex-col gap-4 overflow-y-auto pt-2 pb-8">
           <NoteList filter={filter} onFilter={changeFilter} activeId={activeId} />
           <div className="px-3 text-xs">
             <SyncLine />
           </div>
         </aside>
-        <div className="min-w-0 max-w-[58rem] flex-1">
+        <div className="flex min-w-0 max-w-[58rem] flex-1 flex-col self-stretch">
           {/* The note's page comes in its own chunk: the list stays while it loads. */}
           <Suspense fallback={null}>
             <Outlet />

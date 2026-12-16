@@ -5,6 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#15161a" />
     <meta name="color-scheme" content="dark" />
+    <script>
+      // The theme chosen in Ajustes (kept by src/lib/theme.ts), put on the page before it draws, so a light
+      // app never opens dark for a moment. Nothing kept yet: the device's own light or dark.
+      try {
+        var kept = localStorage.getItem('nonenote:theme')
+        var light = kept === 'light' || (kept !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches)
+        var mode = light ? 'light' : 'dark'
+        document.documentElement.dataset.theme = mode
+        document.documentElement.style.colorScheme = mode
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', light ? '#f4f3ef' : '#15161a')
+        document.querySelector('meta[name="color-scheme"]').setAttribute('content', mode)
+      } catch (error) {}
+    </script>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/icon.svg" sizes="any" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />

@@ -1,9 +1,12 @@
 import { CalendarDays, LayoutTemplate, Library, NotebookPen, Settings, type LucideIcon } from 'lucide-react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { Suspense, useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useSharedIn } from '../features/notes/receive'
 import { purgeTrash } from '../features/notes/store'
+import { db, SETTINGS_ID } from '../db/schema'
 import { isAndroidApp } from '../lib/platform'
+import { applyTheme } from '../lib/theme'
 import { FAMILY_APPS, FamilyIcon } from './brand'
 import { ToneContext, type Tone } from './tone'
 import { cx } from './ui'
@@ -61,7 +64,19 @@ function openFamilyApp(web: string, android?: string) {
   else window.open(web, '_blank', 'noopener')
 }
 
+/**
+ * The theme of the settings (light, dark or the device's), on the page. Only once they are read: before
+ * that, the one index.html put there from the last time stays (no flash of the other theme).
+ */
+function useTheme() {
+  const theme = useLiveQuery(async () => (await db.settings.get(SETTINGS_ID))?.theme ?? 'system', [], null)
+  useEffect(() => {
+    if (theme) applyTheme(theme)
+  }, [theme])
+}
+
 export function Layout() {
+  useTheme()
   const { pathname, search } = useLocation()
   const params = new URLSearchParams(search)
   // Shares from other apps (Android) open as new notes.

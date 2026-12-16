@@ -298,7 +298,7 @@ const previewTheme = EditorView.theme({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: '4px',
-    border: '2px solid var(--accent)',
+    border: '2px solid var(--accent-ink)',
     color: 'var(--on-accent)',
   },
   '.cm-pv-box.is-checked': { backgroundColor: 'var(--accent)' },

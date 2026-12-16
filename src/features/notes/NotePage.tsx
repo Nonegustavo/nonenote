@@ -63,7 +63,7 @@ type Sheet = 'book' | 'tags' | 'send' | 'new-book' | undefined
 export default function NotePage() {
   const { id = '' } = useParams()
   const note = useNote(id)
-  if (note === undefined) return <div className="min-h-dvh" aria-busy="true" />
+  if (note === undefined) return <div className="min-h-dvh lg:min-h-0" aria-busy="true" />
   if (note === null || note.deleted) return <Missing />
   return <NoteView key={note.id} note={note} />
 }
@@ -266,9 +266,14 @@ function NoteView({ note }: { note: Note }) {
   const created = formatDay(new Date(note.createdAt).toISOString().slice(0, 10), "d 'de' MMMM 'de' yyyy")
 
   return (
+    // As tall as the screen, the paper filling it: on the phone the bottom stops just above the bar of
+    // tools, so nothing blank is left under the last line. Besides the safe area, the bar covers 65.5 px
+    // (its line and 8 px around a 48.5 px Tool) or, while writing, 110.5 px (the marks add 49 px and the
+    // tools' row has 6 px around it); the room is that and a gap of about 12 px. On the computer, the
+    // rest of the column beside the list (NotesShell).
     <div
       data-tone="notes"
-      className={`mx-auto w-full max-w-3xl lg:flex lg:min-h-[calc(100dvh-6rem)] lg:max-w-none lg:flex-col lg:pb-4 ${editing ? 'pb-[calc(env(safe-area-inset-bottom)+8.5rem)]' : 'pb-[calc(env(safe-area-inset-bottom)+5.5rem)]'}`}
+      className={`mx-auto flex min-h-dvh w-full max-w-3xl flex-col lg:min-h-0 lg:max-w-none lg:flex-1 lg:pb-0 ${editing ? 'pb-[calc(env(safe-area-inset-bottom)+7.75rem)]' : 'pb-[calc(env(safe-area-inset-bottom)+4.875rem)]'}`}
     >
       <header className="sticky top-0 z-20 flex items-center gap-1 bg-plane/90 px-2 pt-[max(env(safe-area-inset-top),0.5rem)] pb-1 backdrop-blur lg:-mx-1 lg:px-0 lg:pt-2 lg:pb-2">
         {/* On the computer the list is beside the note: no way back needed. */}
@@ -326,7 +331,7 @@ function NoteView({ note }: { note: Note }) {
         )}
       </header>
 
-      <div className="px-4 lg:px-0 lg:pb-6">
+      <div className="flex flex-1 flex-col px-4 lg:px-0 lg:pb-6">
         {note.trashedAt && (
           <div className="mt-2 flex items-center gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm">
             <Trash2 size={16} className="shrink-0 text-muted" />
@@ -338,7 +343,7 @@ function NoteView({ note }: { note: Note }) {
         )}
         {note.template && <p className="mt-2 text-xs text-muted">Modelo. Em uma nota nova, {'{{data}}'} vira a data do dia, {'{{hora}}'} a hora e {'{{dia}}'} o dia da semana.</p>}
         {/* The page: what the note is filed under, its title and its text, each on the paper's rows. */}
-        <div className="paper -mx-4 mt-1 rounded-none lg:mx-0 lg:mt-0 lg:rounded-[4px_12px_12px_4px]">
+        <div className="paper -mx-4 mt-1 flex-1 rounded-none lg:mx-0 lg:mt-0 lg:rounded-[4px_12px_12px_4px]">
           <div className="scroll-fade-x flex h-[calc(var(--g)*2)] items-end gap-1.5 overflow-x-auto pb-2 font-sans text-[13px] whitespace-nowrap">
             <button type="button" onClick={() => setSheet('book')} className="inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 text-ink-2 transition hover:text-ink">
               {book ? <BookSpine color={book.color} className="h-3" /> : <BookOpen size={13} />}
@@ -437,7 +442,7 @@ function NoteView({ note }: { note: Note }) {
       {/* On the phone, a bar at the bottom of the screen; on the computer, at the bottom of the note's column. */}
       <nav
         aria-label="Ferramentas da nota"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:sticky lg:inset-x-auto lg:bottom-4 lg:mt-auto lg:overflow-hidden lg:rounded-xl lg:border lg:pb-0 lg:shadow-lg lg:shadow-black/30"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:sticky lg:inset-x-auto lg:bottom-4 lg:mt-auto lg:overflow-hidden lg:rounded-xl lg:border lg:pb-0 lg:shadow-lg lg:shadow-black/30 lg:light:shadow-black/10"
       >
         {editing ? (
           <>
